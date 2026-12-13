@@ -1,5 +1,4 @@
 import AppIntents
-import UniformTypeIdentifiers
 
 struct SetWatchDoNotDisturbIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Watch Do Not Disturb"
@@ -98,7 +97,7 @@ struct SendFileToWatchIntent: AppIntent {
     static let description = IntentDescription("Sends a photo or file to your Galaxy Watch over Bluetooth. Photos are made smaller first.")
     static var parameterSummary: some ParameterSummary { Summary("Send \(\.$file) to the watch") }
 
-    @Parameter(title: "File", supportedContentTypes: [.item]) var file: IntentFile
+    @Parameter(title: "File") var file: IntentFile
 
     @MainActor
     func perform() async throws -> some IntentResult {
