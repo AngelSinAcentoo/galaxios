@@ -33,6 +33,15 @@
                                         },
                      "versions":  [
                                       {
+                                          "version":  "1.3.0",
+                                          "buildVersion":  "1",
+                                          "date":  "2026-12-13",
+                                          "localizedDescription":  "Reply to iMessages and texts from the watch. Recent calls and contacts on the watch, and calling from there. Copy text and send photos and files between the watch and the iPhone. On the iPhone, allow Sync Contacts and Show Notifications under the watch in Settings \u003e Bluetooth.",
+                                          "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.3.0/Galaxios.ipa",
+                                          "size":  1074612,
+                                          "minOSVersion":  "17.0"
+                                      },
+                                      {
                                           "version":  "1.2.1",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-10",
