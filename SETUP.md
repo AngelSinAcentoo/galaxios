@@ -145,6 +145,11 @@ The Android phone connects through Galaxy Wearable as usual. The switch doesn't 
 - **Reply:** open a message from the Messages app and tap **Reply**. The watch needs the sender in the contacts it copied from the iPhone; open **Phone** in Galaxios to bring them up to date.
 - **Phone:** your recent calls and contacts. Tap one to call it through the iPhone, with the sound on the watch. Contacts are copied again at most once a day, or when you tap **Update from iPhone**.
 - **Share:** sends what you copied on the watch, a screenshot or a recording to the iPhone. From the iPhone, use **Share with Watch** in the Galaxios app, or the **Send Text to Watch** and **Send File to Watch** actions in Shortcuts (with **Get Clipboard** before it, the first one sends the iPhone's clipboard). Photos arrive in the watch's Gallery, other files in its Downloads, and text on its clipboard.
+- **Apps and watch faces:** on the iPhone, tap **File** under **Share with Watch** and pick a Wear OS app or watch face (an `.apk` file, up to 16 MB). The watch shows **Install?**; tap it, and allow Galaxios to install apps the first time.
+- **Voice:** tap **Remind Me** and say what and when, like "call Omar tomorrow at 5". It goes to Reminders on the iPhone (turn on **Calendar and Reminders** in the iPhone app first). **Record** makes a voice memo, which goes to Files on the iPhone.
+- **Favourites tile:** long-press the watch face, add tiles, and pick **Favourites**. It shows the people you call most, once **Phone** has brought your recent calls over.
+- **Morning summary:** the first time you look at the watch after 4 AM, a card with the weather, your first event, your sleep, the iPhone's charge and the day's verse. Turn it off under **Settings > Alerts**.
+- **Camera:** tap **PHOTO** at the top to switch to **VIDEO**. Videos are saved to Photos on the iPhone, with sound if you allow the microphone.
 
 ## Battery
 
