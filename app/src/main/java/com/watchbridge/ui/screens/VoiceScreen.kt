@@ -81,16 +81,16 @@ fun VoiceScreen() {
     }
     fun listen() {
         PhoneLink.clearReminderAnswer()
+        // The watch's own input, with voice and keyboard, as for replies; plain dictation if it has none
         try {
+            val input = RemoteInput.Builder(KEY_TEXT).setLabel("Remind me to…").build()
+            keyboard.launch(Intent(WEAR_REMOTE_INPUT).putExtra(WEAR_REMOTE_INPUTS, arrayOf(input)))
+        } catch (_: ActivityNotFoundException) {
             speech.launch(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_PROMPT, "Remind me to…")
             )
-        } catch (_: ActivityNotFoundException) {
-            // No speech service: the watch's own input, with voice and keyboard
-            val input = RemoteInput.Builder(KEY_TEXT).setLabel("Remind me to…").build()
-            keyboard.launch(Intent(WEAR_REMOTE_INPUT).putExtra(WEAR_REMOTE_INPUTS, arrayOf(input)))
         }
     }
 
