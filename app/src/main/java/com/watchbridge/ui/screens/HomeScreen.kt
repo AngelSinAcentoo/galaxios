@@ -138,6 +138,11 @@ fun HomeScreen(
             }
         }
 
+        // Today's verse first: something to read at a glance, once a day
+        if (!usingAndroid) item {
+            val verse by PhoneLink.verse.collectAsState()
+            verse?.let { VerseCard(it) { onNavigateTo("verse") } }
+        }
         item { ActivityCard(health, goal, onNavigateToHealth) }
         item {
             Platter(
@@ -196,10 +201,6 @@ fun HomeScreen(
             }
             item {
                 AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
-            }
-            item {
-                val verse by PhoneLink.verse.collectAsState()
-                verse?.let { VerseCard(it) { onNavigateTo("verse") } }
             }
         }
         item { MediaCard(media, onNavigateToMedia) }
