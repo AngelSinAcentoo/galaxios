@@ -45,6 +45,7 @@ object PhoneLink {
     private const val KEY_STEP_GOAL = "step_goal"
     private const val DEFAULT_STEP_GOAL = 8000
     private const val LARGEST_MESSAGE = Sharing.LARGEST_FILE + 64 * 1024
+    private const val LARGE_MESSAGE_PIECES = 40
 
     enum class Camera {
         OFF, WAITING,
@@ -86,6 +87,11 @@ object PhoneLink {
 
     private val _camera = MutableStateFlow(Camera.OFF)
     val camera: StateFlow<Camera> = _camera.asStateFlow()
+
+    private val _transferring = MutableStateFlow(false)
+    /** A file or another large message is on its way, either way: worth the fast pace. */
+    val transferring: StateFlow<Boolean> = _transferring.asStateFlow()
+    private var piecesInMessage = 0
 
     private val _preview = MutableStateFlow<Bitmap?>(null)
     val preview: StateFlow<Bitmap?> = _preview.asStateFlow()
@@ -136,8 +142,15 @@ object PhoneLink {
     }
 
     /** A file for the iPhone: photos go to its Photos, the rest to Files. Returns once sent. */
-    suspend fun sendFile(name: String, type: String, bytes: ByteArray): Boolean =
-        connected.value && HealthGattServer.instance?.sendMessage(Sharing.fileMessage(name, type, bytes)) == true
+    suspend fun sendFile(name: String, type: String, bytes: ByteArray): Boolean {
+        if (!connected.value) return false
+        _transferring.value = true
+        return try {
+            HealthGattServer.instance?.sendMessage(Sharing.fileMessage(name, type, bytes)) == true
+        } finally {
+            _transferring.value = false
+        }
+    }
 
     fun refreshWeather() = send("weather")
 
@@ -204,6 +217,7 @@ object PhoneLink {
         Log.i(TAG, "iPhone app ${if (on) "listening" else "gone"}")
         if (!on) {
             joiner.reset()
+            _transferring.value = false
             _phoneRinging.value = false
             if (_camera.value != Camera.OFF) _camera.value = Camera.WAITING
         } else if (_camera.value != Camera.OFF) {
@@ -213,6 +227,11 @@ object PhoneLink {
 
     /** One piece of a message; called on one thread, in order. */
     fun receive(piece: ByteArray) {
+        // Many pieces in: a large message, so the link speeds up until it's complete
+        val flags = piece.firstOrNull()?.toInt() ?: 0
+        if (flags and 1 != 0) piecesInMessage = 0
+        if (++piecesInMessage == LARGE_MESSAGE_PIECES) _transferring.value = true
+        if (flags and 2 != 0) _transferring.value = false
         val message = joiner.add(piece) ?: return
         runCatching {
             when (message.firstOrNull()) {

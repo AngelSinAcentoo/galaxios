@@ -280,8 +280,8 @@ class WatchBridgeService : Service() {
 
         // The radios wake up for every turn of the link: often only while there's a lot to send
         serviceScope.launch {
-            combine(sm.state, PhoneLink.camera) { state, camera ->
-                (state == ConnectionStateMachine.State.READY) to (camera != PhoneLink.Camera.OFF)
+            combine(sm.state, PhoneLink.camera, PhoneLink.transferring) { state, camera, transferring ->
+                (state == ConnectionStateMachine.State.READY) to (camera != PhoneLink.Camera.OFF || transferring)
             }.distinctUntilChanged().collectLatest { (ready, fast) ->
                 if (!ready) return@collectLatest
                 if (!fast) delay(SETTLE_MS)

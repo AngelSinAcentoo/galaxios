@@ -58,7 +58,8 @@ enum Sharing {
             name = (name as NSString).deletingPathExtension + ".jpg"
         }
         guard data.count <= largestFile else { throw Failure.tooLarge }
-        guard WatchLink.shared.send(fileMessage(name: name, type: mime, data: data)) else { throw Failure.notNear }
+        // Without waiting for an answer to each piece, as the camera picture: many times quicker
+        guard WatchLink.shared.send(fileMessage(name: name, type: mime, data: data), fast: true) else { throw Failure.notNear }
     }
 
     static func smallerPhoto(_ data: Data) -> Data? {
