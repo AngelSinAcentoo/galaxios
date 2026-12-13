@@ -34,6 +34,15 @@
                                         },
                      "versions":  [
                                       {
+                                          "version":  "1.5.0",
+                                          "buildVersion":  "1",
+                                          "date":  "2026-12-14",
+                                          "localizedDescription":  "Islamic features are now opt-in, under Watch \u003e Islamic on the iPhone: turn on the verse of the day again if you had it. New widgets: Verse of the Day (calligraphy, Arabic and English, or English; three scripts, four colour sets) and Prayer Times (next prayer with a countdown, the day\u0027s times), on the Home Screen and the Lock Screen. Prayer times are worked out on the iPhone with Adhan. On the watch, the verse card is higher up on the home screen.",
+                                          "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.5.0/Galaxios.ipa",
+                                          "size":  1387109,
+                                          "minOSVersion":  "17.0"
+                                      },
+                                      {
                                           "version":  "1.4.0",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-14",
