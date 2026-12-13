@@ -148,6 +148,10 @@ final class Companion: ObservableObject {
     }
 
     private func receive(_ message: Data) {
+        if message.first == UInt8(ascii: "F") {
+            Sharing.receive(file: message)
+            return
+        }
         if message.first == UInt8(ascii: "W") {
             receiveWorkout(message)
             return
@@ -158,6 +162,8 @@ final class Companion: ObservableObject {
             if json["on"] as? Bool == true { finder.start() } else { finder.stop() }
         case "weather":
             weather.refresh(olderThan: 600)
+        case "clip":
+            if let text = json["text"] as? String { Sharing.receive(text: text) }
         case "battery":
             tellBattery(always: true)
         case "done":

@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct HomeView: View {
     @EnvironmentObject private var link: WatchLink
@@ -23,6 +24,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     HealthCard(health: link.health)
+                    ShareCard()
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
@@ -299,6 +301,64 @@ private struct HealthCard: View {
         case .on: "Saving steps, heart rate and sleep"
         case .unavailable: "This install of Galaxios can't use Health. Your data stays in this app."
         case .failed(let reason): reason
+        }
+    }
+}
+
+/// Sends the clipboard or a photo to the watch.
+private struct ShareCard: View {
+    @EnvironmentObject private var link: WatchLink
+    @State private var photo: PhotosPickerItem?
+    @State private var status: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Share with Watch").font(.headline)
+            HStack(spacing: 10) {
+                Button {
+                    guard let text = UIPasteboard.general.string, !text.isEmpty else {
+                        status = "The clipboard is empty."
+                        return
+                    }
+                    report { try Sharing.send(text: text) } done: { "Copied to the watch's clipboard." }
+                } label: {
+                    Label("Clipboard", systemImage: "doc.on.clipboard").frame(maxWidth: .infinity)
+                }
+                PhotosPicker(selection: $photo, matching: .images) {
+                    Label("Photo", systemImage: "photo").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(link.link != .connected)
+            Text(status ?? "Text you copy on the watch comes to this iPhone's clipboard. Shortcuts can send files too.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .card()
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            status = "Sending…"
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self) else {
+                    status = "Couldn't open that photo."
+                    return
+                }
+                report { try Sharing.send(file: data, name: "Photo.jpg", type: .image) } done: {
+                    "On its way. It shows up in the watch's Gallery."
+                }
+            }
+        }
+    }
+
+    private func report(_ send: () throws -> Void, done: () -> String) {
+        do {
+            try send()
+            status = done()
+        } catch let failure as Sharing.Failure {
+            status = String(localized: failure.localizedStringResource)
+        } catch {
+            status = error.localizedDescription
         }
     }
 }

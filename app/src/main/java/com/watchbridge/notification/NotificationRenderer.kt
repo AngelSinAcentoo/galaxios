@@ -43,6 +43,17 @@ class NotificationRenderer(
 
         /** MessagingStyle only keeps the latest 25 messages anyway. */
         private const val MAX_MESSAGES_SHOWN = 25
+
+        /** The iPhone's Messages app: iMessage and SMS. */
+        const val MESSAGES_APP = "com.apple.MobileSMS"
+
+        /** The renderer of the running service, for replies sent from a notification. */
+        @Volatile var current: NotificationRenderer? = null
+            private set
+    }
+
+    init {
+        current = this
     }
 
     private val notificationManager =
@@ -57,11 +68,14 @@ class NotificationRenderer(
         val title: String?
     ) {
         val messages = LinkedHashMap<UInt, ChatMessage>()
+        /** Sent from the watch; shown in the thread, not on the iPhone's notification. */
+        val replies = mutableListOf<ChatMessage>()
         lateinit var latestEvent: AncsNotificationEvent
         lateinit var latestAttrs: AncsAttributeParser.NotificationAttributes
     }
 
-    private class ChatMessage(val sender: String, val text: String, val timestamp: Long)
+    /** [sender] is null for a reply sent from the watch. */
+    private class ChatMessage(val sender: String?, val text: String, val timestamp: Long)
 
     /** Notifications of one iPhone app, stacked under a group summary. */
     private class AppGroup(val key: String, val summaryId: Int) {
@@ -272,7 +286,8 @@ class NotificationRenderer(
             style.setConversationTitle(it)
             style.setGroupConversation(true)
         }
-        messages.forEach { style.addMessage(it.text, it.timestamp, personFor(it.sender)) }
+        (messages + conversation.replies).sortedBy { it.timestamp }.takeLast(MAX_MESSAGES_SHOWN)
+            .forEach { style.addMessage(it.text, it.timestamp, it.sender?.let(::personFor)) }
 
         val allUids = conversation.messages.keys.toList()
         val notifId = conversation.notifId
@@ -280,7 +295,7 @@ class NotificationRenderer(
             .setSmallIcon(NotificationIcons.iconForCategory(AncsConstants.CATEGORY_SOCIAL))
             .setStyle(style)
             // Shown by surfaces that don't render MessagingStyle
-            .setContentTitle(conversation.title ?: latest.sender)
+            .setContentTitle(conversation.title ?: latest.sender ?: group.appName)
             .setContentText(latest.text)
             .setLargeIcon(group.appIcon)
             .setSubText(group.appName)
@@ -297,6 +312,12 @@ class NotificationRenderer(
                 createActionIntent(notifId, "dismiss", allUids, AncsConstants.ACTION_NEGATIVE)
             )
 
+        // Messages can be answered through the iPhone, like from a car; group chats can't
+        if (group.key == GROUP_PREFIX + MESSAGES_APP && conversation.title == null) {
+            val sender = conversation.messages.values.firstNotNullOfOrNull { it.sender }
+            if (sender != null) builder.addAction(ReplyReceiver.action(context, notifId, conversation.key, sender))
+        }
+
         val latestUid = conversation.messages.entries.maxBy { it.value.timestamp }.key
         addActions(
             builder, conversation.latestEvent, conversation.latestAttrs, notifId,
@@ -305,6 +326,15 @@ class NotificationRenderer(
         )
 
         notificationManager.notify(notifId, builder.build())
+    }
+
+    /** Shows a reply sent from the watch in its conversation, without buzzing. */
+    fun addReply(conversationKey: String, text: String) {
+        synchronized(lock) {
+            val conversation = conversations[conversationKey] ?: return
+            conversation.replies += ChatMessage(null, text, System.currentTimeMillis())
+            postConversation(conversation, alert = false)
+        }
     }
 
     private fun removeChatMessage(uid: UInt, conversation: Conversation) {

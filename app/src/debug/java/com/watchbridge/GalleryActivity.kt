@@ -89,7 +89,9 @@ class GalleryActivity : ComponentActivity() {
             4870.0, 148, 312.0, 24.0, 3.1, WorkoutRecorder.Gps.READY, route = workout?.points.orEmpty()
         )
         when (name) {
-            "home" -> HomeScreen({}, {}, {}, {}, {}, {})
+            "home" -> HomeScreen({}, {}, {}, {}, {}, {}, {}, {})
+            "share" -> com.watchbridge.ui.screens.ShareScreen()
+            "phone" -> com.watchbridge.ui.screens.PhoneScreen()
             "welcome" -> OnboardingScreen { }
             "weather" -> WeatherScreen()
             "pair" -> PairingScreen({}, {}, {})

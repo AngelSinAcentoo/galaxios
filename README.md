@@ -12,7 +12,8 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 **With just the watch app**
 
 - Notifications from every iPhone app, with the app's icon. Clear one on either side and it's gone on both.
-- Calls: see who's calling, answer, and talk on the watch.
+- Calls: see who's calling, answer, and talk on the watch. Call back from your recent calls or contacts.
+- Reply to iMessages and texts, with a quick reply, your voice or the keyboard. The iPhone sends them as if from a car.
 - Music: what's playing, play and pause, skip, volume.
 - A shutter button for the iPhone's camera, and a rest timer.
 - Choose which iPhone apps may reach your wrist.
@@ -29,14 +30,15 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - The watch goes quiet with your iPhone's Focus.
 - Widgets for the watch's battery, your steps and your training, and a notification when the watch is low or full.
 - Shortcuts for the watch's battery and today's steps, and an export of everything as GPX and CSV.
+- Copy text on one and paste it on the other, and send photos and files both ways.
 
 ## What doesn't
 
-- **Replying to messages.** iOS only allows that on an Apple Watch.
 - **ECG, blood pressure, blood oxygen and sleep stages.** Samsung keeps those to its own app.
 - **Changing the iPhone's Focus from the watch.** iOS lets no app do that.
 - **Galaxy Wearable features**, such as installing watch faces from the phone.
 - **Internet through the iPhone.** Apps on the watch use its own Wi-Fi or LTE.
+- **Replying in group chats, or in apps other than Messages.** The iPhone only lets a car or watch answer in Messages, one person at a time.
 
 ## Install
 
@@ -50,11 +52,11 @@ Both apps are on the [releases page](https://github.com/sherifrahim/galaxios/rel
 
 ## How it works
 
-iOS offers notifications (ANCS) and media controls (AMS) to any Bluetooth device it is paired with, which is all the watch app needs. The iPhone app finds the same connection and talks with the watch over it, in the background.
+iOS offers notifications (ANCS) and media controls (AMS) to any Bluetooth device it is paired with, which is all the watch app needs. Like a car, the watch can also read the iPhone's contacts and recent calls (PBAP) and send messages through it (MAP), once you allow that under the watch in Settings > Bluetooth on the iPhone. It only connects for those when you open Phone or send a reply, so they cost no battery the rest of the time. The iPhone app finds the same connection and talks with the watch over it, in the background.
 
 ## Your data
 
-Galaxios has no account, server, ads or tracking. The watch and the iPhone talk directly to each other. These are the only things that go online:
+Galaxios has no account, server, ads or tracking. The watch and the iPhone talk directly to each other: contacts, calls, messages and shared files only travel between them, over Bluetooth. These are the only things that go online:
 
 - The watch gets the icon and name of an app it doesn't know yet from the App Store, and looks for updates here on GitHub.
 - The iPhone gets the weather from [Open-Meteo](https://open-meteo.com), for your location rounded to about a kilometre, if you turn the weather on. The workout maps are Apple's.
@@ -68,6 +70,6 @@ The code inside is still called `watchbridge`, and so are the app IDs: changing 
 
 ## Thanks
 
-Galaxios grew out of WatchBridge by [Raj Tiwari](https://github.com/rajtiwariee/watchbridge), who made the first connection to iOS's notifications, and the versions by [WasThatRudy](https://github.com/WasThatRudy/watchbridge), [Irwanripansyahh](https://github.com/Irwanripansyahh/watchbridge) and [Faizanabid1](https://github.com/Faizanabid1/OpenGalaxyWatch), who added calls, music, the camera remote, tiles and much more. Much of the code was written with Claude.
+Galaxios grew out of WatchBridge by [Raj Tiwari](https://github.com/rajtiwariee/watchbridge), who made the first connection to iOS's notifications, and the versions by [WasThatRudy](https://github.com/WasThatRudy/watchbridge), [Irwanripansyahh](https://github.com/Irwanripansyahh/watchbridge) and [Faizanabid1](https://github.com/Faizanabid1/OpenGalaxyWatch), who added calls, music, the camera remote, tiles and much more. Replies, contacts and recent calls, and sharing between the watch and the iPhone came after seeing them in [Loxis](https://github.com/geclon/Loxis) by geclon; Galaxios has its own code for them, written from the Bluetooth specifications. Much of the code was written with Claude.
 
 [MIT License](LICENSE). The watch app uses the [Inter](https://github.com/rsms/inter) typeface under the [SIL Open Font License](docs/licenses/Inter.txt). Galaxy Watch and Samsung are trademarks of Samsung Electronics. Apple, iPhone and Apple Watch are trademarks of Apple Inc. App icons belong to their owners and are only used to show which app a notification comes from; if yours shouldn't be here, open an issue.

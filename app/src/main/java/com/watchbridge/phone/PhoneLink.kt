@@ -44,7 +44,7 @@ object PhoneLink {
     private const val KEY_UNITS = "units"
     private const val KEY_STEP_GOAL = "step_goal"
     private const val DEFAULT_STEP_GOAL = 8000
-    private const val LARGEST_MESSAGE = 512 * 1024
+    private const val LARGEST_MESSAGE = Sharing.LARGEST_FILE + 64 * 1024
 
     enum class Camera {
         OFF, WAITING,
@@ -128,6 +128,17 @@ object PhoneLink {
         send("find") { put("on", on) }
     }
 
+    /** Text for the iPhone's clipboard. */
+    fun sendText(text: String): Boolean {
+        if (!connected.value) return false
+        send("clip") { put("text", text) }
+        return true
+    }
+
+    /** A file for the iPhone: photos go to its Photos, the rest to Files. Returns once sent. */
+    suspend fun sendFile(name: String, type: String, bytes: ByteArray): Boolean =
+        connected.value && HealthGattServer.instance?.sendMessage(Sharing.fileMessage(name, type, bytes)) == true
+
     fun refreshWeather() = send("weather")
 
     /** Is the iPhone charging? Answered at once, also when its app is closed. */
@@ -210,6 +221,7 @@ object PhoneLink {
                     val id = ByteBuffer.wrap(message, 1, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFFFFFFL
                     WorkoutStore.get(app).saveMap(id, message.copyOfRange(5, message.size))
                 }
+                'F'.code.toByte() -> Sharing.receiveFile(app, message)
                 'P'.code.toByte() -> if (_camera.value != Camera.OFF) {
                     _camera.value = Camera.ON
                     BitmapFactory.decodeByteArray(message, 1, message.size - 1)?.let { _preview.value = it }
@@ -244,6 +256,7 @@ object PhoneLink {
                 sendWorkouts()
             }
             "ack" -> WorkoutStore.get(app).markSynced(json.getLong("id"))
+            "clip" -> Sharing.receiveText(app, json.getString("text"))
             "find" -> if (json.getBoolean("on")) WatchRinger.start(app) else WatchRinger.stop(app)
             "ringing" -> _phoneRinging.value = json.getBoolean("on")
             "battery" -> WatchBridgeService.connectionManager?.setPhoneCharging(json.getBoolean("charging"))

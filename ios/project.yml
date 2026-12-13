@@ -32,9 +32,11 @@ targets:
         NSCalendarsFullAccessUsageDescription: Shows your next events on your watch.
         NSRemindersFullAccessUsageDescription: Shows your reminders on your watch, where you can complete them.
         NSCameraUsageDescription: Lets you see the camera on your watch and take photos from there.
-        NSPhotoLibraryAddUsageDescription: Saves the photos you take with your watch.
+        NSPhotoLibraryAddUsageDescription: Saves the photos you take with your watch, and the ones it sends you.
         UIBackgroundModes: [bluetooth-central, audio]
         UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
     entitlements:

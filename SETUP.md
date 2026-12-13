@@ -50,7 +50,7 @@ Then check Samsung's own list on the watch: **Settings > Battery > More battery 
 
 1. On the watch, in Galaxios: **Get Started**, then **Connect**, then **Start Pairing**. Wait for "Ready to Pair".
 2. On the iPhone: **Settings > Bluetooth**, tap **Galaxios**, then **Pair**. Allow notifications if it asks.
-3. Tap the **ⓘ** next to Galaxios and turn on **Share System Notifications**.
+3. Tap the **ⓘ** next to Galaxios and turn on **Share System Notifications**. For replies, contacts and recent calls on the watch, turn on **Sync Contacts** and **Show Notifications** there too, if your iPhone lists them.
 4. For calls, tap the watch in that Bluetooth list once more. After pairing the iPhone may list it as **Galaxy Watch** instead of Galaxios. The iPhone drops calls from the watch now and then (out of range, a restart) and only reconnects them when you tap it there again. The watch tells you when that happens. Until then, calls still ring on the watch, but answering takes the call on the iPhone.
 
 Test it with the iPhone locked: send yourself a message, then have someone call you.
@@ -142,10 +142,13 @@ The Android phone connects through Galaxy Wearable as usual. The switch doesn't 
 - **Watch face:** steps, heart rate, the iPhone's battery, the weather and the next event can be shown on faces with room for them.
 - **The iPhone's battery:** at the top of Galaxios, on the iPhone tile and on the watch face, with a bolt while it charges. The watch asks the iPhone app whether it is charging when you open Galaxios or the tile. Without the iPhone app it can only tell from the level going up, so the bolt comes a few minutes late.
 - **Quiet an app:** Galaxios > **Settings > Notifications > Apps**. An app is listed once it has sent something.
+- **Reply:** open a message from the Messages app and tap **Reply**. The watch needs the sender in the contacts it copied from the iPhone; open **Phone** in Galaxios to bring them up to date.
+- **Phone:** your recent calls and contacts. Tap one to call it through the iPhone, with the sound on the watch. Contacts are copied again at most once a day, or when you tap **Update from iPhone**.
+- **Share:** sends what you copied on the watch, a screenshot or a recording to the iPhone. From the iPhone, use **Share with Watch** in the Galaxios app, or the **Send Text to Watch** and **Send File to Watch** actions in Shortcuts (with **Get Clipboard** before it, the first one sends the iPhone's clipboard). Photos arrive in the watch's Gallery, other files in its Downloads, and text on its clipboard.
 
 ## Battery
 
-The watch and the iPhone talk about 8 times a second when there is nothing to send, instead of the usual 33, and more often only for the camera picture. The watch's processor sleeps between messages, and during a workout too: the sensors collect by themselves and hand over what they have when you look, at every kilometre, or when their memory is full. The iPhone app is only woken when the watch has something new, at most every two minutes for health data.
+Contacts, replies and sharing only use Bluetooth while you use them. The watch and the iPhone talk about 8 times a second when there is nothing to send, instead of the usual 33, and more often only for the camera picture. The watch's processor sleeps between messages, and during a workout too: the sensors collect by themselves and hand over what they have when you look, at every kilometre, or when their memory is full. The iPhone app is only woken when the watch has something new, at most every two minutes for health data.
 
 ## If something goes wrong
 

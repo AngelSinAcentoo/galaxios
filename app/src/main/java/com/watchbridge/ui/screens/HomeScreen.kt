@@ -73,6 +73,8 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToMedia: () -> Unit,
     onNavigateToHealth: () -> Unit,
+    onNavigateToPhone: () -> Unit,
+    onNavigateToShare: () -> Unit,
     onReconnect: () -> Unit,
     onTurnOnBluetooth: () -> Unit
 ) {
@@ -152,6 +154,31 @@ fun HomeScreen(
         }
 
         if (!usingAndroid) {
+            item {
+                val book = remember { com.watchbridge.classic.Phonebook.get(context) }
+                val calls by book.calls.collectAsState()
+                Platter(onClick = onNavigateToPhone) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = SystemColors.Green)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Phone", style = MaterialTheme.typography.title3)
+                            val last = calls.firstOrNull()
+                            Detail(if (last != null) last.name.ifBlank { last.number } else "Contacts and calls")
+                        }
+                    }
+                }
+            }
+            item {
+                Platter(onClick = onNavigateToShare) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_swap), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Share", style = MaterialTheme.typography.title3)
+                            Detail("Clipboard and files")
+                        }
+                    }
+                }
+            }
             item {
                 WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
             }

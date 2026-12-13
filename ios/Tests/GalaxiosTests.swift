@@ -209,3 +209,27 @@ final class SigningTests: XCTestCase {
         XCTAssertNil(Signing.entitlements(inProfile: bytes("3082ff00")))
     }
 }
+
+/// The same bytes as SharingTest.kt.
+final class SharingTests: XCTestCase {
+    func testFileMessageRoundTrip() {
+        let message = Sharing.fileMessage(name: "a.txt", type: "text/plain", data: Data("hi".utf8))
+        XCTAssertEqual(message.first, UInt8(ascii: "F"))
+        let file = Sharing.parseFile(message)
+        XCTAssertEqual(file?.name, "a.txt")
+        XCTAssertEqual(file?.type, "text/plain")
+        XCTAssertEqual(file?.data, Data("hi".utf8))
+    }
+
+    func testReadsTheWatchsFormat() {
+        // "F", header length 33 little-endian, {"name":"b.jpg","type":"image/jpeg"}, then 0xFF 0xD8
+        let header = Data(#"{"name":"b.jpg","type":"image/jpeg"}"#.utf8)
+        var message = Data("F".utf8)
+        message.append(UInt8(header.count))
+        message.append(0)
+        message += header + Data([0xFF, 0xD8])
+        let file = Sharing.parseFile(message)
+        XCTAssertEqual(file?.name, "b.jpg")
+        XCTAssertEqual(file?.data, Data([0xFF, 0xD8]))
+    }
+}

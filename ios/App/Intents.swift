@@ -1,4 +1,5 @@
 import AppIntents
+import UniformTypeIdentifiers
 
 struct SetWatchDoNotDisturbIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Watch Do Not Disturb"
@@ -72,5 +73,37 @@ struct WatchShortcuts: AppShortcutsProvider {
             phrases: ["My steps in \(.applicationName)", "How many steps today in \(.applicationName)"],
             shortTitle: "Today's Steps", systemImageName: "figure.walk"
         )
+    }
+}
+
+/// With Get Clipboard before it, this puts the iPhone's clipboard on the watch.
+struct SendTextToWatchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Send Text to Watch"
+    static let description = IntentDescription("Puts text on your Galaxy Watch's clipboard, ready to paste.")
+    static var parameterSummary: some ParameterSummary { Summary("Send \(\.$text) to the watch") }
+
+    @Parameter(title: "Text") var text: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await Sharing.waitForWatch()
+        try Sharing.send(text: text)
+        return .result()
+    }
+}
+
+/// Photos land in the watch's Gallery; other files in its Downloads.
+struct SendFileToWatchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Send File to Watch"
+    static let description = IntentDescription("Sends a photo or file to your Galaxy Watch over Bluetooth. Photos are made smaller first.")
+    static var parameterSummary: some ParameterSummary { Summary("Send \(\.$file) to the watch") }
+
+    @Parameter(title: "File", supportedContentTypes: [.item]) var file: IntentFile
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await Sharing.waitForWatch()
+        try Sharing.send(file: file.data, name: file.filename, type: file.type)
+        return .result()
     }
 }

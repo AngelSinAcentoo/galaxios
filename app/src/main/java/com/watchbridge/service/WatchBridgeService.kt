@@ -166,6 +166,8 @@ class WatchBridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "Service created")
+        // So the iPhone offers to share contacts and messages with the watch
+        com.watchbridge.classic.ClassicLink.publishRecords(this)
 
         val settings = SettingsManager(this)
         val connMgr = BleConnectionManager(this)
