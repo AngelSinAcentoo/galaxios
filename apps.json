@@ -34,6 +34,15 @@
                                         },
                      "versions":  [
                                       {
+                                          "version":  "1.4.0",
+                                          "buildVersion":  "1",
+                                          "date":  "2026-12-14",
+                                          "localizedDescription":  "Say a reminder on the watch and it lands in the iPhone\u0027s Reminders; voice memos go to Files. A Favourites tile for the people you call most. A verse from the Quran each day, and a morning card with the weather, first event, sleep and the iPhone\u0027s charge. Record videos from the watch\u0027s camera remote. Send Wear OS apps and watch faces from the iPhone to install them. The watch\u0027s settings are kept on the iPhone and come back after a reset.",
+                                          "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.4.0/Galaxios.ipa",
+                                          "size":  1102156,
+                                          "minOSVersion":  "17.0"
+                                      },
+                                      {
                                           "version":  "1.3.1",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-13",
