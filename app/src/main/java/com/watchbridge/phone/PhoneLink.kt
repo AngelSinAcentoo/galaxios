@@ -357,6 +357,7 @@ object PhoneLink {
                 prefs.edit().remove(what).apply()
                 if (what == KEY_WEATHER) _weather.value = null
                 if (what == KEY_AGENDA) _agenda.value = null
+                if (what == KEY_VERSE) _verse.value = null
                 updateGlances()
             }
             "cam" -> if (_camera.value != Camera.OFF) {

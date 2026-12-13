@@ -12,7 +12,7 @@ final class Companion: ObservableObject {
     let library: WorkoutLibrary
     let weather = WeatherService()
     let agenda = AgendaService()
-    let verse = VerseService()
+    let faith = FaithService()
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -73,7 +73,8 @@ final class Companion: ObservableObject {
         link.onRecords = { [weak self] in self?.shareSteps() }
         weather.onUpdate = { [weak self] in self?.link.send($0) }
         agenda.onUpdate = { [weak self] in self?.link.send($0) }
-        verse.onUpdate = { [weak self] in self?.link.send($0) }
+        faith.onVerse = { [weak self] in self?.link.send($0) }
+        faith.onVerseOff = { [weak self] in self?.link.send(Message.json("forget", ["what": "verse"])) }
         finder.onChange = { [weak self] on in self?.link.send(Message.json("ringing", ["on": on])) }
         camera.canSendPreview = { [weak self] in self?.link.isIdle == true }
         camera.onPreview = { [weak self] in self?.link.send(Message.preview(jpeg: $0), fast: true) }
@@ -110,12 +111,12 @@ final class Companion: ObservableObject {
     private func supply() {
         if let message = weather.message { link.send(message) }
         if let message = agenda.message { link.send(message) }
-        if let message = verse.message { link.send(message) }
+        link.send(faith.message ?? Message.json("forget", ["what": "verse"]))
         if let on = waitingDoNotDisturb { setDoNotDisturb(on) }
         Task {
             await agenda.refresh()
             weather.refresh(olderThan: 1800)
-            await verse.refresh()
+            await faith.refresh()
             await sendMaps()
         }
     }
@@ -135,7 +136,7 @@ final class Companion: ObservableObject {
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
             await agenda.refresh()
-            await verse.refresh()
+            await faith.refresh()
             await saveToHealth()
             await sendMaps()
         }
@@ -150,7 +151,7 @@ final class Companion: ObservableObject {
         weather.refresh(olderThan: 3600)
         Task {
             await agenda.refresh()
-            await verse.refresh()
+            await faith.refresh()
             // Enough for the forecast to arrive
             try? await Task.sleep(for: .seconds(5))
             UIApplication.shared.endBackgroundTask(background)

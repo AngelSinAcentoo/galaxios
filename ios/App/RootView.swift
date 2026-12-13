@@ -76,6 +76,8 @@ struct ControlsView: View {
                     Text("Weather sends your approximate location to Open-Meteo.com. Calendar and Reminders only go to your watch.")
                 }
 
+                FaithSection(faith: companion.faith)
+
                 Section {
                     Stepper(value: $companion.stepGoal, in: 1000...50_000, step: 500) {
                         LabeledContent("Daily Steps", value: companion.stepGoal.formatted())
@@ -200,5 +202,48 @@ private struct AgendaRow: View {
                 Text("Allow calendars for Galaxios in Settings.").font(.footnote).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// Off unless someone turns it on: not everyone wants it.
+private struct FaithSection: View {
+    @ObservedObject var faith: FaithService
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { faith.settings.verseOn }, set: { faith.setVerse($0) })) {
+                IconLabel("Verse of the Day", symbol: "book.closed.fill", color: .teal)
+            }
+            Toggle(isOn: Binding(get: { faith.settings.prayersOn }, set: { faith.setPrayers($0) })) {
+                IconLabel("Prayer Times", symbol: "moon.stars.fill", color: .indigo)
+                if faith.locationDenied {
+                    Text("Allow location for Galaxios in Settings.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if faith.settings.prayersOn {
+                Picker("Method", selection: Binding(get: { faith.settings.method }, set: { faith.setMethod($0) })) {
+                    ForEach(PrayerMethod.allCases) { Text($0.name).tag($0) }
+                }
+                Toggle("Later Asr (Hanafi)", isOn: Binding(get: { faith.settings.laterAsr }, set: { faith.setLaterAsr($0) }))
+                if let day = PrayerDay(on: .now, settings: faith.settings) {
+                    ForEach(day.times, id: \.self) { time in
+                        LabeledContent(time.name.title, value: time.date.formatted(date: .omitted, time: .shortened))
+                    }
+                } else {
+                    Text("Finding where you are…").foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Islamic")
+        } footer: {
+            Text(footer)
+        }
+    }
+
+    private var footer: String {
+        var text = "Off unless you turn them on. The verse, in Arabic and English, shows on your watch and in the Verse widget; it comes from AlQuran Cloud. "
+        text += "Prayer times are worked out on this iPhone, for the Prayer Times widget"
+        if !faith.settings.place.isEmpty { text += ", in \(faith.settings.place)" }
+        return text + "."
     }
 }

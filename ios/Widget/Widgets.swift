@@ -8,6 +8,8 @@ struct GalaxiosWidgets: WidgetBundle {
         BatteryWidget()
         StepsWidget()
         TrainingWidget()
+        VerseWidget()
+        PrayerWidget()
         if #available(iOS 18.0, *) { FindWatchControl() }
     }
 }

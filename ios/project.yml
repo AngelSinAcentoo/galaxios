@@ -6,10 +6,15 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.4.0"
+    MARKETING_VERSION: "1.5.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
+
+packages:
+  Adhan:
+    url: https://github.com/batoulapps/adhan-swift
+    from: 1.5.0
 
 targets:
   Galaxios:
@@ -18,6 +23,7 @@ targets:
     sources: [App, Shared]
     dependencies:
       - target: GalaxiosWidget
+      - package: Adhan
     info:
       path: App/Info.plist
       properties:
@@ -28,7 +34,7 @@ targets:
         NSBluetoothAlwaysUsageDescription: Connects to your Galaxy Watch to read its battery and health data.
         NSHealthUpdateUsageDescription: Saves the steps, distance, floors, heart rate, sleep and workouts from your watch.
         NSHealthShareUsageDescription: Galaxios only saves data; it doesn't read your Health data.
-        NSLocationWhenInUseUsageDescription: Gets the weather where you are and shows it on your watch. Only an approximate location is sent.
+        NSLocationWhenInUseUsageDescription: Gets the weather where you are for your watch, and prayer times if you turn them on. Only an approximate location is used.
         NSCalendarsFullAccessUsageDescription: Shows your next events on your watch.
         NSRemindersFullAccessUsageDescription: Shows your reminders on your watch, where you can complete them.
         NSCameraUsageDescription: Lets you see the camera on your watch and take photos and videos from there.
@@ -54,6 +60,8 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Widget, Shared]
+    dependencies:
+      - package: Adhan
     info:
       path: Widget/Info.plist
       properties:

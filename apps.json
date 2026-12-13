@@ -24,7 +24,7 @@
                                                             "NSBluetoothAlwaysUsageDescription":  "Connects to your Galaxy Watch to read its battery and health data.",
                                                             "NSHealthUpdateUsageDescription":  "Saves the steps, distance, floors, heart rate, sleep and workouts from your watch.",
                                                             "NSHealthShareUsageDescription":  "Galaxios only saves data; it doesn\u0027t read your Health data.",
-                                                            "NSLocationWhenInUseUsageDescription":  "Gets the weather where you are and shows it on your watch. Only an approximate location is sent.",
+                                                            "NSLocationWhenInUseUsageDescription":  "Gets the weather where you are for your watch, and prayer times if you turn them on. Only an approximate location is used.",
                                                             "NSCalendarsFullAccessUsageDescription":  "Shows your next events on your watch.",
                                                             "NSRemindersFullAccessUsageDescription":  "Shows your reminders on your watch, where you can complete them.",
                                                             "NSCameraUsageDescription":  "Lets you see the camera on your watch and take photos and videos from there.",

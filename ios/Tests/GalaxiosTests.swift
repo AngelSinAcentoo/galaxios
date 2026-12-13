@@ -255,24 +255,69 @@ final class VerseTests: XCTestCase {
         let json = """
         {"code":200,"status":"OK","data":[{"number":6095,"text":"فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا","edition":{"identifier":"quran-uthmani"},"surah":{"number":94,"englishName":"Ash-Sharh"},"numberInSurah":5},{"number":6095,"text":"For indeed, with hardship [will be] ease.","edition":{"identifier":"en.sahih"},"surah":{"number":94,"englishName":"Ash-Sharh"},"numberInSurah":5}]}
         """
-        let verse = try XCTUnwrap(VerseService.parse(Data(json.utf8)))
+        let verse = try XCTUnwrap(DailyVerse.parse(Data(json.utf8)))
         XCTAssertEqual(verse.english, "For indeed, with hardship [will be] ease.")
         XCTAssertEqual(verse.reference, "Ash-Sharh 94:5")
         XCTAssertFalse(verse.arabic.isEmpty)
     }
 
     func testEveryReferenceIsAVerse() {
-        for reference in VerseService.references {
+        for reference in DailyVerse.references {
             let parts = reference.split(separator: ":").compactMap { Int($0) }
             XCTAssertEqual(parts.count, 2, reference)
             XCTAssertTrue((1...114).contains(parts[0]), reference)
         }
-        XCTAssertEqual(Set(VerseService.references).count, VerseService.references.count)
+        XCTAssertEqual(Set(DailyVerse.references).count, DailyVerse.references.count)
     }
 
     @MainActor
     func testADifferentVerseTomorrow() {
         let today = Date.now, tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
-        XCTAssertNotEqual(VerseService.reference(for: today), VerseService.reference(for: tomorrow))
+        XCTAssertNotEqual(DailyVerse.reference(for: today), DailyVerse.reference(for: tomorrow))
+    }
+}
+
+final class PrayerTimesTests: XCTestCase {
+    private var settings: FaithSettings {
+        var settings = FaithSettings()
+        settings.prayersOn = true
+        settings.method = .dubai
+        settings.latitude = 24.45
+        settings.longitude = 54.38
+        return settings
+    }
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Dubai")!
+        return calendar
+    }
+
+    func testADayInOrder() throws {
+        let noon = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 12)))
+        let day = try XCTUnwrap(PrayerDay(on: noon, settings: settings, calendar: calendar))
+        XCTAssertEqual(day.times.map(\.name), PrayerDay.Name.allCases)
+        XCTAssertEqual(day.times.map(\.date), day.times.map(\.date).sorted())
+        XCTAssertEqual(day.prayers.count, 5)
+        // Abu Dhabi in December: Fajr a little after 5, Maghrib before 6
+        XCTAssertEqual(calendar.component(.hour, from: day.times[0].date), 5)
+        XCTAssertEqual(calendar.component(.hour, from: day.times[4].date), 17)
+    }
+
+    func testAfterIshaComesTomorrowsFajr() throws {
+        let late = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 23)))
+        let next = try XCTUnwrap(PrayerDay.next(after: late, settings: settings, calendar: calendar))
+        XCTAssertEqual(next.name, .fajr)
+        XCTAssertEqual(calendar.component(.day, from: next.date), 15)
+    }
+
+    func testNoTimesWithoutAPlace() {
+        XCTAssertNil(PrayerDay(on: .now, settings: FaithSettings()))
+    }
+
+    func testOffUnlessTurnedOn() {
+        let settings = FaithSettings()
+        XCTAssertFalse(settings.verseOn)
+        XCTAssertFalse(settings.prayersOn)
     }
 }

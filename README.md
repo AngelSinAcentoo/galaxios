@@ -34,7 +34,8 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - Copy text on one and paste it on the other, and send photos and files both ways.
 - Install Wear OS apps and watch faces by sending them from the iPhone.
 - Say a reminder on the watch, with its day and time, and it lands in the iPhone's Reminders. Voice memos go to Files on the iPhone.
-- A verse from the Quran each day, in Arabic and English, and a morning card with the weather, your first event, your sleep, the iPhone's charge and the verse.
+- An opt-in Islamic section (off unless you turn it on): a verse from the Quran each day on the watch, and iPhone widgets for the verse (calligraphy, Arabic and English, or English, in four colour sets) and for prayer times, on the Home Screen and the Lock Screen. Prayer times are worked out on the iPhone with [Adhan](https://github.com/batoulapps/adhan-swift).
+- A morning card with the weather, your first event, your sleep, the iPhone's charge and, if it's on, the verse.
 - The watch's settings are kept on the iPhone, and come back after a reset.
 
 ## What doesn't
@@ -64,7 +65,7 @@ iOS offers notifications (ANCS) and media controls (AMS) to any Bluetooth device
 Galaxios has no account, server, ads or tracking. The watch and the iPhone talk directly to each other: contacts, calls, messages and shared files only travel between them, over Bluetooth. These are the only things that go online:
 
 - The watch gets the icon and name of an app it doesn't know yet from the App Store, and looks for updates here on GitHub.
-- The iPhone gets the weather from [Open-Meteo](https://open-meteo.com), for your location rounded to about a kilometre, if you turn the weather on. The workout maps are Apple's.
+- If you turn on the verse, the iPhone gets it from [AlQuran Cloud](https://alquran.cloud), once a day. Nothing about you is sent: only which verse. Prayer times are worked out on the iPhone from your approximate location, which never leaves it.
 - The iPhone gets the day's verse from [AlQuran Cloud](https://alquran.cloud), once a day. Nothing about you is sent: only which verse.
 
 ## Build it yourself
@@ -76,6 +77,6 @@ The code inside is still called `watchbridge`, and so are the app IDs: changing 
 
 ## Thanks
 
-Galaxios grew out of WatchBridge by [Raj Tiwari](https://github.com/rajtiwariee/watchbridge), who made the first connection to iOS's notifications, and the versions by [WasThatRudy](https://github.com/WasThatRudy/watchbridge), [Irwanripansyahh](https://github.com/Irwanripansyahh/watchbridge) and [Faizanabid1](https://github.com/Faizanabid1/OpenGalaxyWatch), who added calls, music, the camera remote, tiles and much more. Replies, contacts and recent calls, and sharing between the watch and the iPhone came after seeing them in [Loxis](https://github.com/geclon/Loxis) by geclon; Galaxios has its own code for them, written from the Bluetooth specifications. Much of the code was written with Claude. The daily verse comes from [AlQuran Cloud](https://alquran.cloud), in the Uthmani script and the Saheeh International translation.
+Galaxios grew out of WatchBridge by [Raj Tiwari](https://github.com/rajtiwariee/watchbridge), who made the first connection to iOS's notifications, and the versions by [WasThatRudy](https://github.com/WasThatRudy/watchbridge), [Irwanripansyahh](https://github.com/Irwanripansyahh/watchbridge) and [Faizanabid1](https://github.com/Faizanabid1/OpenGalaxyWatch), who added calls, music, the camera remote, tiles and much more. Replies, contacts and recent calls, and sharing between the watch and the iPhone came after seeing them in [Loxis](https://github.com/geclon/Loxis) by geclon; Galaxios has its own code for them, written from the Bluetooth specifications. Much of the code was written with Claude. The daily verse comes from [AlQuran Cloud](https://alquran.cloud), in the Uthmani script and the Saheeh International translation, and prayer times from [Adhan](https://github.com/batoulapps/adhan-swift) by Batoul Apps (MIT).
 
 [MIT License](LICENSE). The watch app uses the [Inter](https://github.com/rsms/inter) typeface under the [SIL Open Font License](docs/licenses/Inter.txt). Galaxy Watch and Samsung are trademarks of Samsung Electronics. Apple, iPhone and Apple Watch are trademarks of Apple Inc. App icons belong to their owners and are only used to show which app a notification comes from; if yours shouldn't be here, open an issue.

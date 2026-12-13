@@ -148,7 +148,8 @@ The Android phone connects through Galaxy Wearable as usual. The switch doesn't 
 - **Apps and watch faces:** on the iPhone, tap **File** under **Share with Watch** and pick a Wear OS app or watch face (an `.apk` file, up to 16 MB). The watch shows **Install?**; tap it, and allow Galaxios to install apps the first time.
 - **Voice:** tap **Remind Me** and say what and when, like "call Omar tomorrow at 5". It goes to Reminders on the iPhone (turn on **Calendar and Reminders** in the iPhone app first). **Record** makes a voice memo, which goes to Files on the iPhone.
 - **Favourites tile:** long-press the watch face, add tiles, and pick **Favourites**. It shows the people you call most, once **Phone** has brought your recent calls over.
-- **Morning summary:** the first time you look at the watch after 4 AM, a card with the weather, your first event, your sleep, the iPhone's charge and the day's verse. Turn it off under **Settings > Alerts**.
+- **Morning summary:** the first time you look at the watch after 4 AM, a card with the weather, your first event, your sleep, the iPhone's charge and, if it's on, the day's verse. Turn it off under **Settings > Alerts**.
+- **Islamic (opt-in):** in Galaxios on the iPhone, **Watch > Islamic** turns on the verse of the day and prayer times. Then long-press the Home Screen or the Lock Screen, tap **Edit > Add Widget**, find Galaxios and add **Verse of the Day** or **Prayer Times**. Long-press a verse widget and tap **Edit Widget** for its style, script and colours.
 - **Camera:** tap **PHOTO** at the top to switch to **VIDEO**. Videos are saved to Photos on the iPhone, with sound if you allow the microphone.
 
 ## Battery
