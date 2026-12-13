@@ -49,6 +49,59 @@ final class AgendaService: ObservableObject {
         try? store.save(reminder, commit: true)
     }
 
+    /// Words from the watch, such as "call Omar tomorrow at 5". The date and time in them become
+    /// when it's due. Returns what to show on the watch.
+    func add(spoken text: String) -> String {
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
+            return "Galaxios may not add reminders. On the iPhone, turn on Calendar and Reminders in Galaxios."
+        }
+        let (title, due) = Self.reminder(from: text)
+        guard !title.isEmpty else { return "That had nothing to remind you of." }
+        let reminder = EKReminder(eventStore: store)
+        reminder.title = title
+        reminder.calendar = store.defaultCalendarForNewReminders()
+        if let due {
+            reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
+            reminder.addAlarm(EKAlarm(absoluteDate: due))
+        }
+        do {
+            try store.save(reminder, commit: true)
+        } catch {
+            return "The iPhone couldn't add it."
+        }
+        Task { await refresh() }
+        guard let due else { return "Added \u{201C}\(title)\u{201D} to Reminders." }
+        let calendar = Calendar.current
+        let when = calendar.isDateInToday(due) ? "today" : calendar.isDateInTomorrow(due) ? "tomorrow"
+            : due.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return "Added \u{201C}\(title)\u{201D}, \(when) at \(due.formatted(date: .omitted, time: .shortened))."
+    }
+
+    /// The title without "remind me to" and without the date, and the date.
+    nonisolated static func reminder(from text: String) -> (title: String, due: Date?) {
+        var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        for start in ["remind me to ", "remind me ", "remember to ", "don't forget to "]
+        where words.lowercased().hasPrefix(start) {
+            words = String(words.dropFirst(start.count))
+            break
+        }
+        var due: Date?
+        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
+        if let found = detector?.firstMatch(in: words, range: NSRange(words.startIndex..., in: words)),
+           let date = found.date, let range = Range(found.range, in: words) {
+            due = date
+            words.removeSubrange(range)
+            // "at 5" said after five o'clock means tomorrow
+            if date < .now { due = Calendar.current.date(byAdding: .day, value: 1, to: date) }
+        }
+        var parts = words.split(separator: " ").map(String.init)
+        let joining: Set<String> = ["at", "on", "by", "in", "for", "this"]
+        while let last = parts.last, joining.contains(last.lowercased()) { parts.removeLast() }
+        var title = parts.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        if let first = title.first { title = first.uppercased() + title.dropFirst() }
+        return (title, due)
+    }
+
     private func events() -> [Message.Event] {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return [] }
         let end = Calendar.current.date(byAdding: .day, value: Self.days, to: .now)!

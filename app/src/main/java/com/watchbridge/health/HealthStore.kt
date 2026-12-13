@@ -109,6 +109,10 @@ class HealthStore private constructor(context: Context) :
     fun total(type: HealthType, since: Long): Double =
         number("SELECT SUM(value) FROM records WHERE type = ${type.code} AND start >= $since")
 
+    /** Time asleep in sleeps that ended after [since], in seconds. */
+    fun sleptSeconds(since: Long): Long =
+        number("SELECT SUM(end - start) FROM records WHERE type = ${HealthType.SLEEP.code} AND end >= $since").toLong()
+
     /** Start of the newest record of this type, or 0. */
     fun newestStart(type: HealthType): Long =
         number("SELECT MAX(start) FROM records WHERE type = ${type.code}").toLong()

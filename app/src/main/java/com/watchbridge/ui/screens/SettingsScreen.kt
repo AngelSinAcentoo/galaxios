@@ -143,6 +143,14 @@ private fun AlertSettings(settings: SettingsManager) {
                 settings.setLeftBehindAlert(it)
             }
         }
+        item {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var morning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.watchbridge.phone.Morning.isOn(context)) }
+            SwitchRow("Morning Summary", morning, "Weather, first event, sleep and a verse, when you wake") {
+                com.watchbridge.phone.Morning.setOn(context, it)
+                morning = it
+            }
+        }
     }
 }
 

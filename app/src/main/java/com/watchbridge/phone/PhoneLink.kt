@@ -39,6 +39,7 @@ object PhoneLink {
     private const val PREFS_NAME = "phone_link"
     private const val KEY_WEATHER = "weather"
     private const val KEY_AGENDA = "agenda"
+    private const val KEY_VERSE = "verse"
     private const val KEY_MAX_HEART_RATE = "max_heart_rate"
     private const val DEFAULT_MAX_HEART_RATE = 190
     private const val KEY_UNITS = "units"
@@ -71,6 +72,10 @@ object PhoneLink {
     private val _agenda = MutableStateFlow<Agenda?>(null)
     val agenda: StateFlow<Agenda?> = _agenda.asStateFlow()
 
+    private val _verse = MutableStateFlow<Verse?>(null)
+    /** Today's verse from the Quran, or the last one the iPhone sent. */
+    val verse: StateFlow<Verse?> = _verse.asStateFlow()
+
     private val _maxHeartRate = MutableStateFlow(DEFAULT_MAX_HEART_RATE)
     val maxHeartRate: StateFlow<Int> = _maxHeartRate.asStateFlow()
 
@@ -93,6 +98,10 @@ object PhoneLink {
     val transferring: StateFlow<Boolean> = _transferring.asStateFlow()
     private var piecesInMessage = 0
 
+    private val _reminderAnswer = MutableStateFlow<String?>(null)
+    /** What the iPhone said about the last reminder sent to it. */
+    val reminderAnswer: StateFlow<String?> = _reminderAnswer.asStateFlow()
+
     private val _preview = MutableStateFlow<Bitmap?>(null)
     val preview: StateFlow<Bitmap?> = _preview.asStateFlow()
 
@@ -104,6 +113,7 @@ object PhoneLink {
         _units.value = Units.of(prefs.getString(KEY_UNITS, null)) ?: Units.default(app)
         _weather.value = saved(KEY_WEATHER, Weather::parse)
         _agenda.value = saved(KEY_AGENDA, Agenda::parse)
+        _verse.value = saved(KEY_VERSE, Verse::parse)
         val quiet = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = sendState()
         }
@@ -152,6 +162,18 @@ object PhoneLink {
         }
     }
 
+    /** Words for the iPhone's Reminders; it finds the date and time in them. */
+    fun addReminder(text: String): Boolean {
+        if (!connected.value) return false
+        _reminderAnswer.value = null
+        send("remind") { put("text", text) }
+        return true
+    }
+
+    fun clearReminderAnswer() {
+        _reminderAnswer.value = null
+    }
+
     fun refreshWeather() = send("weather")
 
     /** Is the iPhone charging? Answered at once, also when its app is closed. */
@@ -171,11 +193,18 @@ object PhoneLink {
     }
 
     fun takePhoto() = send("cam") { put("do", "shot") }
+
+    private val _recording = MutableStateFlow(false)
+    /** The iPhone is recording a video for the watch. */
+    val recording: StateFlow<Boolean> = _recording.asStateFlow()
+
+    fun recordVideo(on: Boolean) = send("cam") { put("do", if (on) "rec" else "stop") }
     fun flipCamera() = send("cam") { put("do", "flip") }
 
     fun closeCamera() {
         if (_camera.value == Camera.OFF) return
         _camera.value = Camera.OFF
+        _recording.value = false
         _preview.value = null
         send("cam") { put("do", "close") }
     }
@@ -188,6 +217,16 @@ object PhoneLink {
         send("state") {
             put("dnd", quiet)
             put("dndAllowed", allowed)
+        }
+    }
+
+    /** The watch's settings, when they changed since the iPhone last got them. */
+    fun sendBackup() {
+        if (!connected.value || !Backup.hasAsked(app)) return
+        val snapshot = Backup.changed(app) ?: return
+        scope.launch {
+            val message = JSONObject().put("t", "backup").put("prefs", snapshot).toString().toByteArray()
+            if (HealthGattServer.instance?.sendMessage(message) == true) Backup.markSent(app, snapshot)
         }
     }
 
@@ -270,11 +309,26 @@ object PhoneLink {
                     Complications.updateHealth(app)
                 }
                 // A newly installed iPhone app has none of them: send them all again
-                if (json.optBoolean("fresh")) WorkoutStore.get(app).forgetSynced()
+                if (json.optBoolean("fresh")) {
+                    WorkoutStore.get(app).forgetSynced()
+                    Backup.forgetSent(app)
+                }
+                // The first time: the iPhone may have this watch's settings from before a reset
+                if (!Backup.hasAsked(app)) send("restore?") else sendBackup()
                 sendState()
                 sendWorkouts()
             }
             "ack" -> WorkoutStore.get(app).markSynced(json.getLong("id"))
+            "restore" -> {
+                Backup.markAsked(app)
+                json.optJSONObject("prefs")?.let { saved ->
+                    val count = Backup.restore(app, saved)
+                    Log.i(TAG, "Restored $count settings from the iPhone")
+                    if (count > 0) Sharing.notifyRestored(app)
+                }
+                sendBackup()
+            }
+            "reminded" -> _reminderAnswer.value = json.optString("say").ifBlank { null }
             "clip" -> Sharing.receiveText(app, json.getString("text"))
             "find" -> if (json.getBoolean("on")) WatchRinger.start(app) else WatchRinger.stop(app)
             "ringing" -> _phoneRinging.value = json.getBoolean("on")
@@ -287,6 +341,10 @@ object PhoneLink {
                 _weather.value = Weather.parse(json)
                 prefs.edit().putString(KEY_WEATHER, json.toString()).apply()
                 updateGlances()
+            }
+            "verse" -> {
+                _verse.value = Verse.parse(json)
+                prefs.edit().putString(KEY_VERSE, json.toString()).apply()
             }
             "agenda" -> {
                 _agenda.value = Agenda.parse(json)
@@ -302,6 +360,7 @@ object PhoneLink {
                 updateGlances()
             }
             "cam" -> if (_camera.value != Camera.OFF) {
+                _recording.value = json.optBoolean("rec")
                 _camera.value = when (json.getString("s")) {
                     "on" -> Camera.ON
                     "tap" -> Camera.TAP_PHONE

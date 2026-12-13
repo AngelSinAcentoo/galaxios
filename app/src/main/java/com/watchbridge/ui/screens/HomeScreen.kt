@@ -76,7 +76,8 @@ fun HomeScreen(
     onNavigateToPhone: () -> Unit,
     onNavigateToShare: () -> Unit,
     onReconnect: () -> Unit,
-    onTurnOnBluetooth: () -> Unit
+    onTurnOnBluetooth: () -> Unit,
+    onNavigateTo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val phone by PhoneSwitch.current(context).collectAsState()
@@ -180,10 +181,25 @@ fun HomeScreen(
                 }
             }
             item {
+                Platter(onClick = { onNavigateTo("voice") }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(28.dp), tint = SystemColors.Orange)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Voice", style = MaterialTheme.typography.title3)
+                            Detail("Reminders and memos")
+                        }
+                    }
+                }
+            }
+            item {
                 WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
             }
             item {
                 AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
+            }
+            item {
+                val verse by PhoneLink.verse.collectAsState()
+                verse?.let { VerseCard(it) { onNavigateTo("verse") } }
             }
         }
         item { MediaCard(media, onNavigateToMedia) }
@@ -335,6 +351,24 @@ private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = 
                 style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Detail(media.artist.ifEmpty { if (media.hasPlayer) media.playerName else "Not playing" })
+        }
+    }
+}
+
+/** Today's verse from the Quran, as the iPhone sends it each day. */
+@Composable
+private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) {
+    Platter(
+        brush = Brush.linearGradient(listOf(Color(0xFF1C3B36), Color(0xFF0F2420))),
+        onClick = onClick
+    ) {
+        Column {
+            Text("Today's Verse", style = MaterialTheme.typography.caption1, color = SystemColors.Teal)
+            Text(
+                verse.english, style = MaterialTheme.typography.body2, maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)
+            )
+            Detail(verse.reference)
         }
     }
 }

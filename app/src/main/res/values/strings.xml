@@ -20,6 +20,7 @@
     <string name="camera_app_name">Camera Remote</string>
     <string name="timer_app_name">Rest Timer</string>
     <string name="timer_tile_label">Rest Timer</string>
+    <string name="favourites_tile_label">Favourites</string>
     <string name="workout_app_name">Workout</string>
     <string name="find_app_name">Find iPhone</string>
     <string name="today_tile_label">Today</string>

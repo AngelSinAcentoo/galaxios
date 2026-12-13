@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 /// A file travels as "F", the length of a JSON header (2 bytes, little-endian), the header
 /// ({"name", "type"}) and the bytes.
 enum Sharing {
-    /// Bluetooth moves 20–60 KB a second: larger files would take minutes.
-    static let largestFile = 4 * 1024 * 1024
+    /// Enough for photos, apps and watch faces. Larger ones would take many minutes over Bluetooth.
+    static let largestFile = 16 * 1024 * 1024
     /// Photos are made this small on the long side: plenty for a watch, and quick to send.
     static let photoSide: CGFloat = 1600
 
@@ -18,7 +18,7 @@ enum Sharing {
         var localizedStringResource: LocalizedStringResource {
             switch self {
             case .notNear: "Your watch isn't connected. Open Galaxios on it and try again."
-            case .tooLarge: "That file is too large to send over Bluetooth. Files up to 4 MB can be sent."
+            case .tooLarge: "That file is too large to send over Bluetooth. Files up to 16 MB can be sent."
             }
         }
     }
@@ -51,7 +51,9 @@ enum Sharing {
     /// Photos are made smaller first; anything else goes as it is.
     @MainActor
     static func send(file data: Data, name: String, type: UTType?) throws {
-        var data = data, name = name, mime = type?.preferredMIMEType ?? "application/octet-stream"
+        var data = data, name = name
+        var mime = type?.preferredMIMEType
+            ?? (name.lowercased().hasSuffix(".apk") ? "application/vnd.android.package-archive" : "application/octet-stream")
         if type?.conforms(to: .image) == true, let jpeg = smallerPhoto(data) {
             data = jpeg
             mime = "image/jpeg"

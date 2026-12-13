@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import com.watchbridge.R
 import com.watchbridge.phone.PhoneLink
 import com.watchbridge.ui.components.pressable
 import com.watchbridge.ui.theme.NumberStyle
+import com.watchbridge.ui.theme.SystemColors
 import kotlinx.coroutines.delay
 
 /** What the iPhone's camera sees, with a shutter: the camera is in the Galaxios app. */
@@ -48,6 +51,16 @@ fun LiveCameraScreen() {
     val preview by PhoneLink.preview.collectAsState()
     val haptics = LocalHapticFeedback.current
     var countdown by remember { mutableIntStateOf(0) }
+    val recording by PhoneLink.recording.collectAsState()
+    var video by remember { mutableStateOf(false) }
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(recording) {
+        seconds = 0
+        while (recording) {
+            delay(1000)
+            seconds += 1
+        }
+    }
     DisposableEffect(Unit) {
         PhoneLink.openCamera()
         onDispose { PhoneLink.closeCamera() }
@@ -71,6 +84,15 @@ fun LiveCameraScreen() {
                 image.asImageBitmap(), "What the iPhone sees", Modifier.fillMaxSize(), contentScale = ContentScale.Crop
             )
             if (countdown > 0) Text("$countdown", style = NumberStyle.copy(fontSize = 70.sp))
+            // Photo or video, like the iPhone's own camera; the time while recording
+            Text(
+                if (recording) "%d:%02d".format(seconds / 60, seconds % 60) else if (video) "VIDEO" else "PHOTO",
+                style = MaterialTheme.typography.caption2, color = if (video && !recording) SystemColors.Yellow else Color.White,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                    .background(if (recording) SystemColors.Red else Color.Black.copy(alpha = 0.55f), CircleShape)
+                    .clickable(enabled = !recording, onClickLabel = if (video) "Take photos" else "Record video") { video = !video }
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            )
         } else {
             Text(
                 when {
@@ -88,16 +110,17 @@ fun LiveCameraScreen() {
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             val on = state == PhoneLink.Camera.ON
-            SmallButton(R.drawable.ic_timer, "Timer", on) { countdown = if (countdown > 0) 0 else 3 }
+            SmallButton(R.drawable.ic_timer, "Timer", on && !video) { countdown = if (countdown > 0) 0 else 3 }
             Box(
-                Modifier.size(54.dp).border(3.dp, Color.White, CircleShape).padding(6.dp).clip(CircleShape)
-                    .background(if (on) Color.White else Color.Gray)
-                    .clickable(enabled = on, onClickLabel = "Take photo") {
-                        PhoneLink.takePhoto()
+                Modifier.size(54.dp).border(3.dp, Color.White, CircleShape).padding(if (recording) 15.dp else 6.dp)
+                    .clip(if (recording) RoundedCornerShape(5.dp) else CircleShape)
+                    .background(if (!on) Color.Gray else if (video) SystemColors.Red else Color.White)
+                    .clickable(enabled = on, onClickLabel = if (!video) "Take photo" else if (recording) "Stop recording" else "Record video") {
+                        if (video) PhoneLink.recordVideo(!recording) else PhoneLink.takePhoto()
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
             )
-            SmallButton(R.drawable.ic_swap, "Switch camera", on) { PhoneLink.flipCamera() }
+            SmallButton(R.drawable.ic_swap, "Switch camera", on && !recording) { PhoneLink.flipCamera() }
         }
     }
 }

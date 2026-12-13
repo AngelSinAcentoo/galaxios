@@ -233,3 +233,46 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(file?.data, Data([0xFF, 0xD8]))
     }
 }
+
+final class SpokenReminderTests: XCTestCase {
+    func testWithoutADate() {
+        let (title, due) = AgendaService.reminder(from: "remind me to buy milk")
+        XCTAssertEqual(title, "Buy milk")
+        XCTAssertNil(due)
+    }
+
+    func testWithADate() {
+        let (title, due) = AgendaService.reminder(from: "Remind me to call Omar tomorrow at 5 pm")
+        XCTAssertEqual(title, "Call Omar")
+        let date = try! XCTUnwrap(due)
+        XCTAssertTrue(Calendar.current.isDateInTomorrow(date))
+        XCTAssertEqual(Calendar.current.component(.hour, from: date), 17)
+    }
+}
+
+final class VerseTests: XCTestCase {
+    func testReadsTheService() throws {
+        let json = """
+        {"code":200,"status":"OK","data":[{"number":6095,"text":"فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا","edition":{"identifier":"quran-uthmani"},"surah":{"number":94,"englishName":"Ash-Sharh"},"numberInSurah":5},{"number":6095,"text":"For indeed, with hardship [will be] ease.","edition":{"identifier":"en.sahih"},"surah":{"number":94,"englishName":"Ash-Sharh"},"numberInSurah":5}]}
+        """
+        let verse = try XCTUnwrap(VerseService.parse(Data(json.utf8)))
+        XCTAssertEqual(verse.english, "For indeed, with hardship [will be] ease.")
+        XCTAssertEqual(verse.reference, "Ash-Sharh 94:5")
+        XCTAssertFalse(verse.arabic.isEmpty)
+    }
+
+    func testEveryReferenceIsAVerse() {
+        for reference in VerseService.references {
+            let parts = reference.split(separator: ":").compactMap { Int($0) }
+            XCTAssertEqual(parts.count, 2, reference)
+            XCTAssertTrue((1...114).contains(parts[0]), reference)
+        }
+        XCTAssertEqual(Set(VerseService.references).count, VerseService.references.count)
+    }
+
+    @MainActor
+    func testADifferentVerseTomorrow() {
+        let today = Date.now, tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        XCTAssertNotEqual(VerseService.reference(for: today), VerseService.reference(for: tomorrow))
+    }
+}

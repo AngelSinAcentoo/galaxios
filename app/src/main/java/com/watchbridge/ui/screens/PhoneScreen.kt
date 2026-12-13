@@ -181,7 +181,7 @@ private fun Avatar(name: String, photo: File?) {
 }
 
 /** Through the hands-free link: the iPhone places the call, the watch carries the audio. */
-private fun dial(context: Context, number: String) {
+internal fun dial(context: Context, number: String) {
     if (!CallLink.isUp(context)) {
         Toast.makeText(
             context, "Connect calls first: on the iPhone, open Settings > Bluetooth and tap the watch.",

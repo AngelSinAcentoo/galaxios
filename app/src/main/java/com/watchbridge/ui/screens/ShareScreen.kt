@@ -88,7 +88,7 @@ fun ShareScreen() {
                         return@NavigationRow
                     }
                     if (file.size > Sharing.LARGEST_FILE) {
-                        status = "${file.name} is too large for Bluetooth (up to 4 MB)."
+                        status = "${file.name} is too large for Bluetooth (up to 16 MB)."
                         return@NavigationRow
                     }
                     status = "Sending ${file.name}…"

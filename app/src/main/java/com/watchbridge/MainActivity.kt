@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
                             onNavigateToShare = {
                                 navController.navigate("share")
                             },
+                            onNavigateTo = { navController.navigate(it) },
                             onReconnect = {
                                 val sm = WatchBridgeService.stateMachine
                                 val reconnecting = if (sm != null) {
@@ -153,6 +154,12 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("phone") {
                         com.watchbridge.ui.screens.PhoneScreen()
+                    }
+                    composable("voice") {
+                        com.watchbridge.ui.screens.VoiceScreen()
+                    }
+                    composable("verse") {
+                        com.watchbridge.ui.screens.VerseScreen()
                     }
                     composable("media") {
                         NowPlayingScreen(media = WatchBridgeService.mediaManager)

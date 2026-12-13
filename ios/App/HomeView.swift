@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @EnvironmentObject private var link: WatchLink
@@ -309,6 +310,7 @@ private struct HealthCard: View {
 private struct ShareCard: View {
     @EnvironmentObject private var link: WatchLink
     @State private var photo: PhotosPickerItem?
+    @State private var picksFile = false
     @State private var status: String?
 
     var body: some View {
@@ -327,14 +329,33 @@ private struct ShareCard: View {
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label("Photo", systemImage: "photo").frame(maxWidth: .infinity)
                 }
+                Button {
+                    picksFile = true
+                } label: {
+                    Label("File", systemImage: "doc").frame(maxWidth: .infinity)
+                }
             }
             .buttonStyle(.bordered)
             .disabled(link.link != .connected)
-            Text(status ?? "Text you copy on the watch comes to this iPhone's clipboard. Shortcuts can send files too.")
+            Text(status ?? "Text you copy on the watch comes to this iPhone's clipboard. Send a Wear OS app or watch face as a file, and the watch offers to install it.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         .card()
+        .fileImporter(isPresented: $picksFile, allowedContentTypes: [.item]) { result in
+            guard case .success(let url) = result else { return }
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else {
+                status = "Couldn't open that file."
+                return
+            }
+            let isApp = url.pathExtension.lowercased() == "apk"
+            status = "Sending…"
+            report { try Sharing.send(file: data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension)) } done: {
+                isApp ? "On its way. The watch asks before it installs it." : "On its way. It's in the watch's Downloads, Music or Gallery."
+            }
+        }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil

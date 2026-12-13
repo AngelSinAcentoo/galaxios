@@ -27,7 +27,8 @@
                                                             "NSLocationWhenInUseUsageDescription":  "Gets the weather where you are and shows it on your watch. Only an approximate location is sent.",
                                                             "NSCalendarsFullAccessUsageDescription":  "Shows your next events on your watch.",
                                                             "NSRemindersFullAccessUsageDescription":  "Shows your reminders on your watch, where you can complete them.",
-                                                            "NSCameraUsageDescription":  "Lets you see the camera on your watch and take photos from there.",
+                                                            "NSCameraUsageDescription":  "Lets you see the camera on your watch and take photos and videos from there.",
+                                                            "NSMicrophoneUsageDescription":  "Records the sound of videos you take from your watch.",
                                                             "NSPhotoLibraryAddUsageDescription":  "Saves the photos you take with your watch, and the ones it sends you."
                                                         }
                                         },

@@ -12,6 +12,7 @@ final class Companion: ObservableObject {
     let library: WorkoutLibrary
     let weather = WeatherService()
     let agenda = AgendaService()
+    let verse = VerseService()
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -72,10 +73,15 @@ final class Companion: ObservableObject {
         link.onRecords = { [weak self] in self?.shareSteps() }
         weather.onUpdate = { [weak self] in self?.link.send($0) }
         agenda.onUpdate = { [weak self] in self?.link.send($0) }
+        verse.onUpdate = { [weak self] in self?.link.send($0) }
         finder.onChange = { [weak self] on in self?.link.send(Message.json("ringing", ["on": on])) }
         camera.canSendPreview = { [weak self] in self?.link.isIdle == true }
         camera.onPreview = { [weak self] in self?.link.send(Message.preview(jpeg: $0), fast: true) }
         camera.$state.removeDuplicates().sink { [weak self] in self?.tellCamera($0) }.store(in: &subscriptions)
+        camera.$isRecording.removeDuplicates().dropFirst().sink { [weak self] _ in
+            // Published before it changes: tell the watch once it has
+            Task { @MainActor in guard let self else { return }; self.tellCamera(self.camera.state) }
+        }.store(in: &subscriptions)
         UIDevice.current.isBatteryMonitoringEnabled = true
         NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)
             .receive(on: RunLoop.main)
@@ -104,10 +110,12 @@ final class Companion: ObservableObject {
     private func supply() {
         if let message = weather.message { link.send(message) }
         if let message = agenda.message { link.send(message) }
+        if let message = verse.message { link.send(message) }
         if let on = waitingDoNotDisturb { setDoNotDisturb(on) }
         Task {
             await agenda.refresh()
             weather.refresh(olderThan: 1800)
+            await verse.refresh()
             await sendMaps()
         }
     }
@@ -127,6 +135,7 @@ final class Companion: ObservableObject {
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
             await agenda.refresh()
+            await verse.refresh()
             await saveToHealth()
             await sendMaps()
         }
@@ -141,6 +150,7 @@ final class Companion: ObservableObject {
         weather.refresh(olderThan: 3600)
         Task {
             await agenda.refresh()
+            await verse.refresh()
             // Enough for the forecast to arrive
             try? await Task.sleep(for: .seconds(5))
             UIApplication.shared.endBackgroundTask(background)
@@ -166,6 +176,18 @@ final class Companion: ObservableObject {
             if let text = json["text"] as? String { Sharing.receive(text: text) }
         case "battery":
             tellBattery(always: true)
+        case "backup":
+            // The watch's settings, for when it's reset or replaced
+            if let prefs = json["prefs"], let data = try? JSONSerialization.data(withJSONObject: prefs) {
+                UserDefaults.standard.set(data, forKey: "watchBackup")
+            }
+        case "restore?":
+            let saved = UserDefaults.standard.data(forKey: "watchBackup").flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            link.send(Message.json("restore", saved.map { ["prefs": $0] } ?? [:]))
+        case "remind":
+            if let text = json["text"] as? String {
+                link.send(Message.json("reminded", ["say": agenda.add(spoken: text)]))
+            }
         case "done":
             if let id = json["id"] as? String { agenda.complete(id) }
         case "state":
@@ -309,6 +331,8 @@ final class Companion: ObservableObject {
                 link.send(Message.json("cam", ["s": "tap"]))
             }
         case "shot": camera.takePhoto()
+        case "rec": Task { await camera.startRecording() }
+        case "stop": camera.stopRecording()
         case "flip": camera.flip()
         case "close":
             wantsCamera = false
@@ -325,6 +349,6 @@ final class Companion: ObservableObject {
         case .off: "off"
         case .starting: nil
         }
-        if let word { link.send(Message.json("cam", ["s": word])) }
+        if let word { link.send(Message.json("cam", ["s": word, "rec": camera.isRecording])) }
     }
 }

@@ -14,9 +14,11 @@ import androidx.core.app.NotificationCompat
 import com.watchbridge.R
 import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.notification.NotificationChannels
+import com.watchbridge.update.PhoneInstall
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.concurrent.thread
 
 /**
  * Text and files between the watch and the iPhone, over the iPhone app's link. Only what
@@ -29,8 +31,8 @@ object Sharing {
     private const val TAG = "Sharing"
     private const val NOTIFICATION_ID = 8
 
-    /** Bluetooth moves 20–60 KB a second: larger files would take minutes. */
-    const val LARGEST_FILE = 4 * 1024 * 1024
+    /** Enough for photos, apps and watch faces. Larger ones would take many minutes over Bluetooth. */
+    const val LARGEST_FILE = 16 * 1024 * 1024
 
     fun fileMessage(name: String, type: String, bytes: ByteArray): ByteArray {
         val header = JSONObject().put("name", name).put("type", type).toString().toByteArray()
@@ -54,6 +56,11 @@ object Sharing {
         val name = header.optString("name").ifBlank { "File" }.replace('/', '_')
         val type = header.optString("type").ifBlank { "application/octet-stream" }
         val start = 3 + headerSize
+        if (PhoneInstall.isApp(name, type)) {
+            // Off the Bluetooth thread: the installer copies the whole file
+            thread(name = "PhoneInstall") { PhoneInstall.install(context, name, message, start, message.size - start) }
+            return
+        }
         val uri = save(context, name, type, message, start, message.size - start)
         Log.i(TAG, "Saved a $type of ${message.size - start} bytes")
         val picture = if (type.startsWith("image/")) {
@@ -89,6 +96,10 @@ object Sharing {
             uri
         }.onFailure { Log.w(TAG, "Couldn't save $name", it) }.getOrNull()
     }
+
+    /** After a reset: the settings came back from the iPhone. */
+    fun notifyRestored(context: Context) =
+        notify(context, "Settings Restored", "Your watch's Galaxios settings came back from the iPhone.", null)
 
     private fun notify(context: Context, title: String, text: String, picture: android.graphics.Bitmap?) {
         val channel = NotificationChannels.channelForCategory(AncsConstants.CATEGORY_OTHER, vibrate = true)

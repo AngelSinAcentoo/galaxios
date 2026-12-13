@@ -132,6 +132,8 @@ class WatchBridgeService : Service() {
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_ON) return
+            // The morning card, the first time the screen comes on each day
+            serviceScope.launch(Dispatchers.IO) { com.watchbridge.phone.Morning.onScreenOn(context) }
             val sm = stateMachine ?: return
             if (sm.state.value == ConnectionStateMachine.State.WAITING_FOR_PHONE &&
                 System.currentTimeMillis() - lastStateChangeMs >= WATCHDOG_SCREEN_ON_STUCK_MS
@@ -322,10 +324,12 @@ class WatchBridgeService : Service() {
                             .cancel(LEFT_BEHIND_NOTIFICATION_ID)
                         return@collectLatest
                     }
+                    val goneAt = System.currentTimeMillis()
                     delay(LEFT_BEHIND_MS)
-                    if (settings.isLeftBehindAlertEnabled && bondMgr.isBluetoothEnabled() &&
+                    // On the charger the watch isn't being carried away from the iPhone
+                    if (settings.isLeftBehindAlertEnabled && bondMgr.isBluetoothEnabled() && !isOnCharger() &&
                         !PhoneSwitch.isAndroid(this@WatchBridgeService)
-                    ) showLeftBehindAlert()
+                    ) showLeftBehindAlert(goneAt)
                 }
         }
 
@@ -581,11 +585,18 @@ class WatchBridgeService : Service() {
         getSystemService(android.app.NotificationManager::class.java).cancel(CALL_LINK_NOTIFICATION_ID)
     }
 
-    private fun showLeftBehindAlert() {
+    private fun isOnCharger(): Boolean =
+        registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0)?.let { it != 0 } == true
+
+    private fun showLeftBehindAlert(goneAt: Long) {
+        val time = android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(goneAt))
         val notification = NotificationCompat.Builder(this, WatchBridgeApp.LEFT_BEHIND_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_phone)
             .setContentTitle("iPhone left behind?")
-            .setContentText("Your iPhone is out of reach")
+            .setContentText("Out of reach since $time")
+            .setWhen(goneAt)
+            .setShowWhen(true)
             .setAutoCancel(true)
             .build()
         getSystemService(android.app.NotificationManager::class.java)

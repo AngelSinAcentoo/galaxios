@@ -92,6 +92,7 @@ class Phonebook private constructor(private val context: Context) {
         Log.i(TAG, "Got ${calls.size} recent calls")
         writeCalls(calls)
         _calls.value = calls
+        com.watchbridge.tile.FavouritesTileService.requestUpdate(context)
     }
 
     private suspend fun sync(work: suspend () -> Unit): Boolean {
