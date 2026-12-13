@@ -13,6 +13,7 @@ import com.watchbridge.R
 import com.watchbridge.ancs.AncsAttributeParser
 import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.ancs.AncsNotificationEvent
+import com.watchbridge.call.CallLink
 import com.watchbridge.call.WatchCalls
 import com.watchbridge.ui.IncomingCallActivity
 import com.watchbridge.ui.OngoingCallActivity
@@ -53,11 +54,17 @@ class CallNotificationHandler(
     ) {
         val callerName = attrs?.title ?: "Unknown Caller"
 
-        if (WatchCalls.isEnabled(context)) {
+        // The watch's own phone app can only ring while the iPhone has the call link up
+        if (WatchCalls.isEnabled(context) && CallLink.isUp(context)) {
             handOverToWatchPhoneApp(event, callerName)
             return
         }
+        if (WatchCalls.isEnabled(context)) Log.i(TAG, "No call link to the iPhone: showing our own call screen")
+        showRingingScreen(event, callerName)
+    }
 
+    /** Galaxios's own ringing screen: green answers (on the iPhone when the watch can't), red declines. */
+    private fun showRingingScreen(event: AncsNotificationEvent, callerName: String) {
         notificationRenderer.wakeScreen()
 
         val caller = Person.Builder()
@@ -95,8 +102,8 @@ class CallNotificationHandler(
     /**
      * "Answer calls on watch": the watch's own phone app rings and carries the audio, so
      * Galaxios shows no call screen at all (and doesn't buzz or wake the screen either).
-     * Only if that app never starts ringing — the watch isn't connected as the phone's call
-     * audio — is the call shown, as a plain notification, so it isn't missed.
+     * Only if that app doesn't start ringing does Galaxios show its own ringing screen, so
+     * the call isn't missed.
      */
     private fun handOverToWatchPhoneApp(event: AncsNotificationEvent, callerName: String) {
         Log.i(TAG, "Incoming call from $callerName: leaving it to the watch's phone app")
@@ -104,31 +111,11 @@ class CallNotificationHandler(
         val fallback = Runnable {
             watchRingFallback = null
             if (WatchCalls.isRinging(context) || WatchCalls.isInCall(context)) return@Runnable
-            Log.i(TAG, "The watch's phone app didn't ring; showing the call as a notification")
-            showCallNotificationFallback(event, callerName)
+            Log.i(TAG, "The watch's phone app didn't ring; showing our own call screen")
+            showRingingScreen(event, callerName)
         }
         watchRingFallback = fallback
         mainHandler.postDelayed(fallback, WATCH_RING_WAIT_MS)
-    }
-
-    /** A plain notification (no full-screen call screen): answer on the phone, or decline. */
-    private fun showCallNotificationFallback(event: AncsNotificationEvent, callerName: String) {
-        val builder = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_INCOMING_CALL)
-            .setSmallIcon(R.drawable.ic_notif_call)
-            .setContentTitle("Incoming call")
-            .setContentText(callerName)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setOngoing(true)
-            .addAction(
-                R.drawable.ic_call_accept, "Answer on phone",
-                createCallActionIntent(event.notificationUid, AncsConstants.ACTION_POSITIVE)
-            )
-            .addAction(
-                R.drawable.ic_call_decline, "Decline",
-                createCallActionIntent(event.notificationUid, AncsConstants.ACTION_NEGATIVE)
-            )
-        notificationManager.notify(INCOMING_CALL_NOTIF_ID, builder.build())
     }
 
     private fun cancelWatchRingFallback() {
@@ -144,7 +131,7 @@ class CallNotificationHandler(
         attrs: AncsAttributeParser.NotificationAttributes?
     ) {
         // The watch's own phone app has the call (and its in-call screen): no screen of ours
-        if (WatchCalls.isEnabled(context)) {
+        if (WatchCalls.isEnabled(context) && CallLink.isUp(context)) {
             Log.i(TAG, "Active call left to the watch's phone app")
             return
         }

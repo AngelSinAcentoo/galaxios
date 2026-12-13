@@ -25,6 +25,8 @@ import com.watchbridge.ble.BleAdvertiser
 import com.watchbridge.ble.BleConnectionManager
 import com.watchbridge.ble.BondManager
 import com.watchbridge.ble.ConnectionStateMachine
+import com.watchbridge.call.CallLink
+import com.watchbridge.call.WatchCalls
 import com.watchbridge.complication.Complications
 import com.watchbridge.health.HealthGattServer
 import com.watchbridge.health.HealthRecorder
@@ -72,6 +74,10 @@ class WatchBridgeService : Service() {
 
         /** Out of reach for this long means left behind, not just the other room. */
         private const val LEFT_BEHIND_MS = 2 * 60_000L
+
+        /** How often to look whether the iPhone has calls connected: it uses no radio time. */
+        private const val CALL_LINK_CHECK_MS = 60_000L
+        private const val CALL_LINK_NOTIFICATION_ID = 6
 
         /** Alert again only after the iPhone's battery has recovered past this (hysteresis, not spam). */
         private const val PHONE_BATTERY_RESET_PERCENT = 25
@@ -279,6 +285,30 @@ class WatchBridgeService : Service() {
                 if (!fast) delay(SETTLE_MS)
                 connMgr.setPace(fast)
             }
+        }
+
+        // Calls need a second link that only the iPhone can bring back: say so once when it's
+        // missing, so a call doesn't quietly ring on the iPhone only
+        serviceScope.launch {
+            sm.state.map { it == ConnectionStateMachine.State.READY }.distinctUntilChanged()
+                .collectLatest { here ->
+                    if (!here) return@collectLatest
+                    var missingFor = 0
+                    var told = false
+                    while (true) {
+                        delay(CALL_LINK_CHECK_MS)
+                        val wanted = WatchCalls.isEnabled(this@WatchBridgeService) &&
+                            !PhoneSwitch.isAndroid(this@WatchBridgeService)
+                        if (!wanted || CallLink.isUp(this@WatchBridgeService)) {
+                            missingFor = 0
+                            if (told) cancelCallLinkAlert()
+                            told = false
+                        } else if (++missingFor >= 2 && !told) {
+                            showCallLinkAlert()
+                            told = true
+                        }
+                    }
+                }
         }
 
         // Once per time the iPhone goes away, and only if it was really here before
@@ -525,6 +555,28 @@ class WatchBridgeService : Service() {
             .build()
         getSystemService(android.app.NotificationManager::class.java)
             .notify(PHONE_BATTERY_NOTIFICATION_ID, notification)
+    }
+
+    private fun showCallLinkAlert() {
+        val notification = NotificationCompat.Builder(this, WatchBridgeApp.CONNECTION_ALERTS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_phone)
+            .setContentTitle("Calls ring on the iPhone only")
+            .setContentText("On the iPhone: Settings > Bluetooth > tap Galaxy Watch")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "The iPhone has disconnected calls from the watch. To talk on the watch again, " +
+                        "open Settings > Bluetooth on the iPhone and tap Galaxy Watch. Until then, " +
+                        "answering on the watch answers on the iPhone."
+                )
+            )
+            .setAutoCancel(true)
+            .build()
+        getSystemService(android.app.NotificationManager::class.java)
+            .notify(CALL_LINK_NOTIFICATION_ID, notification)
+    }
+
+    private fun cancelCallLinkAlert() {
+        getSystemService(android.app.NotificationManager::class.java).cancel(CALL_LINK_NOTIFICATION_ID)
     }
 
     private fun showLeftBehindAlert() {
