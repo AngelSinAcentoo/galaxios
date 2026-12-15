@@ -13,7 +13,7 @@ final class Companion: ObservableObject {
     let weather = WeatherService()
     let agenda = AgendaService()
     let faith = FaithService()
-    let shortcuts = WatchShortcuts()
+    let shortcuts = ShortcutRunner()
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 

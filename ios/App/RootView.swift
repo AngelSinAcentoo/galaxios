@@ -258,7 +258,7 @@ private struct FaithSection: View {
 
 /// Which shortcuts the watch shows. iOS has no list of them for apps, so they're typed by name.
 private struct ShortcutsEditor: View {
-    @ObservedObject var shortcuts: WatchShortcuts
+    @ObservedObject var shortcuts: ShortcutRunner
     @State private var name = ""
 
     var body: some View {

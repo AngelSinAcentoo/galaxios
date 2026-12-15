@@ -6,7 +6,7 @@ import UserNotifications
 /// a shortcut only while it's on the screen; otherwise a notification asks for one tap, and
 /// only that tap runs it.
 @MainActor
-final class WatchShortcuts: NSObject, ObservableObject {
+final class ShortcutRunner: NSObject, ObservableObject {
     @Published var names: [String] {
         didSet {
             UserDefaults.standard.set(names, forKey: "watchShortcuts")
@@ -58,7 +58,7 @@ final class WatchShortcuts: NSObject, ObservableObject {
     }
 }
 
-extension WatchShortcuts: UNUserNotificationCenterDelegate {
+extension ShortcutRunner: UNUserNotificationCenterDelegate {
     /// Only a tap on that notification, and only soon after the watch asked.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
