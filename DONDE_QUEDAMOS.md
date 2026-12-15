@@ -13,11 +13,19 @@
 
 **Pendiente del propietario**
 
-- Fase 0: instalar Galaxios 1.5.0 desde los releases en el Watch8 y el iPhone 17. Compararlo con Bridge entre 24 y 72 horas: desconexiones, llamadas, notificaciones, batería y si los widgets siguen funcionando después de renovar la firma.
-- Instalar Android Studio, o JDK 17 con el Android SDK y adb, para compilar y probar la app del reloj en esta PC.
-- Autorizar el push de las ramas al fork y habilitar GitHub Actions en el fork. Sin CI no se verifica nada de `ios/`.
+- Fase 0: se instaló en el Watch8 nuestra compilación (código de la 1.5.0, firmada con `%USERPROFILE%\.android\debug.keystore`). Falta emparejar el iPhone, instalar el IPA y comparar con Bridge entre 24 y 72 horas: desconexiones, llamadas, notificaciones, batería y si los widgets siguen funcionando después de renovar la firma.
+- Habilitar GitHub Actions en el fork (pestaña Actions, botón de habilitar workflows). Sin CI no se verifica nada de `ios/`.
 
-**Siguiente acción.** Cuando haya autorización, hacer push de las ramas y revisar la corrida de `ios.yml` y sus capturas.
+**Herramientas de esta PC (2026-12-14).**
+
+- Android Studio 2026.2 trae el JDK 25 en `jbr`, y Gradle 8.12 no corre con él. Por eso `build.ps1` falla tal cual. Compila con el mismo entorno, pero con `JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot`.
+- Hay un SDK en `%LOCALAPPDATA%\Android\Sdk`. `sdkmanager` ahora redirige a `android sdk`, que nombra los paquetes con `/`, por ejemplo `platforms/android-34`.
+- Las 49 pruebas del reloj se verificaron localmente.
+- El Watch8 es SM-L330, con Android 17 (API 37). El proyecto apunta a API 34. `CALL_PHONE`, `RECORD_AUDIO` y los permisos de medios se aceptan en el reloj cuando la app los pide.
+
+**Ramas.** En el fork están `docs/agents-md`, `feat/widget-estado` e `i18n/es-ios`. Sin publicar están `integracion` (las tres ramas más `feat/controles`) y `feat/controles`.
+
+**Siguiente acción.** Con Actions habilitado, correr `ios.yml` en `integracion` (requiere autorización para subirla) y revisar las pruebas y las capturas.
 
 ### Prioridad 4 · Buscar reloj y No molestar
 
