@@ -34,6 +34,7 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - Copy text on one and paste it on the other, and send photos and files both ways.
 - Install Wear OS apps and watch faces by sending them from the iPhone.
 - Say a reminder on the watch, with its day and time, and it lands in the iPhone's Reminders. Voice memos go to Files on the iPhone.
+- Run your iPhone shortcuts from the watch. iOS lets an app start a shortcut only while it's on screen, so with Galaxios in the background the iPhone shows a notification, and one tap runs it.
 - An opt-in Islamic section (off unless you turn it on): a verse from the Quran each day on the watch, and iPhone widgets for the verse (calligraphy, Arabic and English, or English, in four colour sets) and for prayer times, on the Home Screen and the Lock Screen. Prayer times are worked out on the iPhone with [Adhan](https://github.com/batoulapps/adhan-swift).
 - A morning card with the weather, your first event, your sleep, the iPhone's charge and, if it's on, the verse.
 - The watch's settings are kept on the iPhone, and come back after a reset.

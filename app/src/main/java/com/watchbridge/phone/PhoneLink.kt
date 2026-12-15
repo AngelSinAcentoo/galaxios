@@ -40,6 +40,7 @@ object PhoneLink {
     private const val KEY_WEATHER = "weather"
     private const val KEY_AGENDA = "agenda"
     private const val KEY_VERSE = "verse"
+    private const val KEY_SHORTCUTS = "shortcuts"
     private const val KEY_MAX_HEART_RATE = "max_heart_rate"
     private const val DEFAULT_MAX_HEART_RATE = 190
     private const val KEY_UNITS = "units"
@@ -102,6 +103,14 @@ object PhoneLink {
     /** What the iPhone said about the last reminder sent to it. */
     val reminderAnswer: StateFlow<String?> = _reminderAnswer.asStateFlow()
 
+    private val _shortcuts = MutableStateFlow<List<String>>(emptyList())
+    /** The iPhone's shortcuts chosen in its app, to run from the watch. */
+    val shortcuts: StateFlow<List<String>> = _shortcuts.asStateFlow()
+
+    private val _shortcutAnswer = MutableStateFlow<String?>(null)
+    /** What the iPhone said about the last shortcut asked for. */
+    val shortcutAnswer: StateFlow<String?> = _shortcutAnswer.asStateFlow()
+
     private val _preview = MutableStateFlow<Bitmap?>(null)
     val preview: StateFlow<Bitmap?> = _preview.asStateFlow()
 
@@ -114,6 +123,7 @@ object PhoneLink {
         _weather.value = saved(KEY_WEATHER, Weather::parse)
         _agenda.value = saved(KEY_AGENDA, Agenda::parse)
         _verse.value = saved(KEY_VERSE, Verse::parse)
+        _shortcuts.value = saved(KEY_SHORTCUTS, ::shortcutNames).orEmpty()
         val quiet = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = sendState()
         }
@@ -172,6 +182,23 @@ object PhoneLink {
 
     fun clearReminderAnswer() {
         _reminderAnswer.value = null
+    }
+
+    /** Runs one of the iPhone's shortcuts, by its name in the Shortcuts app. */
+    fun runShortcut(name: String): Boolean {
+        if (!connected.value) return false
+        _shortcutAnswer.value = null
+        send("run") { put("name", name) }
+        return true
+    }
+
+    fun clearShortcutAnswer() {
+        _shortcutAnswer.value = null
+    }
+
+    private fun shortcutNames(json: JSONObject): List<String> {
+        val names = json.optJSONArray("names") ?: return emptyList()
+        return (0 until names.length()).map { names.getString(it) }
     }
 
     fun refreshWeather() = send("weather")
@@ -329,6 +356,11 @@ object PhoneLink {
                 sendBackup()
             }
             "reminded" -> _reminderAnswer.value = json.optString("say").ifBlank { null }
+            "ran" -> _shortcutAnswer.value = json.optString("say").ifBlank { null }
+            "shortcuts" -> {
+                _shortcuts.value = shortcutNames(json)
+                prefs.edit().putString(KEY_SHORTCUTS, json.toString()).apply()
+            }
             "clip" -> Sharing.receiveText(app, json.getString("text"))
             "find" -> if (json.getBoolean("on")) WatchRinger.start(app) else WatchRinger.stop(app)
             "ringing" -> _phoneRinging.value = json.getBoolean("on")

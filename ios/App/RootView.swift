@@ -76,6 +76,14 @@ struct ControlsView: View {
                     Text("Weather sends your approximate location to Open-Meteo.com. Calendar and Reminders only go to your watch.")
                 }
 
+                Section {
+                    NavigationLink { ShortcutsEditor(shortcuts: companion.shortcuts) } label: {
+                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: .purple)
+                    }
+                } footer: {
+                    Text("Run your shortcuts from the watch.")
+                }
+
                 FaithSection(faith: companion.faith)
 
                 Section {
@@ -245,5 +253,38 @@ private struct FaithSection: View {
         text += "Prayer times are worked out on this iPhone, for the Prayer Times widget"
         if !faith.settings.place.isEmpty { text += ", in \(faith.settings.place)" }
         return text + "."
+    }
+}
+
+/// Which shortcuts the watch shows. iOS has no list of them for apps, so they're typed by name.
+private struct ShortcutsEditor: View {
+    @ObservedObject var shortcuts: WatchShortcuts
+    @State private var name = ""
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(shortcuts.names, id: \.self) { name in
+                    Label(name, systemImage: "bolt.fill")
+                }
+                .onDelete { shortcuts.names.remove(atOffsets: $0) }
+                .onMove { shortcuts.names.move(fromOffsets: $0, toOffset: $1) }
+                HStack {
+                    TextField("Shortcut Name", text: $name)
+                        .submitLabel(.done)
+                        .onSubmit(add)
+                    Button("Add", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                Text("Type each name exactly as it is in the Shortcuts app. A shortcut runs straight away while Galaxios is open; otherwise the iPhone shows a notification, and tapping it runs the shortcut.")
+            }
+        }
+        .navigationTitle("Shortcuts on Watch")
+        .toolbar { EditButton() }
+    }
+
+    private func add() {
+        shortcuts.add(name)
+        name = ""
     }
 }

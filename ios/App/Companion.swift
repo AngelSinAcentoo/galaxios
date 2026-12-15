@@ -13,6 +13,7 @@ final class Companion: ObservableObject {
     let weather = WeatherService()
     let agenda = AgendaService()
     let faith = FaithService()
+    let shortcuts = WatchShortcuts()
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -74,6 +75,10 @@ final class Companion: ObservableObject {
         weather.onUpdate = { [weak self] in self?.link.send($0) }
         agenda.onUpdate = { [weak self] in self?.link.send($0) }
         faith.onVerse = { [weak self] in self?.link.send($0) }
+        shortcuts.onChange = { [weak self] in
+            guard let self else { return }
+            self.link.send(self.shortcuts.message)
+        }
         faith.onVerseOff = { [weak self] in self?.link.send(Message.json("forget", ["what": "verse"])) }
         finder.onChange = { [weak self] on in self?.link.send(Message.json("ringing", ["on": on])) }
         camera.canSendPreview = { [weak self] in self?.link.isIdle == true }
@@ -112,6 +117,7 @@ final class Companion: ObservableObject {
         if let message = weather.message { link.send(message) }
         if let message = agenda.message { link.send(message) }
         link.send(faith.message ?? Message.json("forget", ["what": "verse"]))
+        link.send(shortcuts.message)
         if let on = waitingDoNotDisturb { setDoNotDisturb(on) }
         Task {
             await agenda.refresh()
@@ -188,6 +194,10 @@ final class Companion: ObservableObject {
         case "remind":
             if let text = json["text"] as? String {
                 link.send(Message.json("reminded", ["say": agenda.add(spoken: text)]))
+            }
+        case "run":
+            if let name = json["name"] as? String {
+                link.send(Message.json("ran", ["say": shortcuts.run(name)]))
             }
         case "done":
             if let id = json["id"] as? String { agenda.complete(id) }

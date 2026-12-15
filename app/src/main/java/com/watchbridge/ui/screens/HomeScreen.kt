@@ -208,6 +208,17 @@ fun HomeScreen(
                 }
             }
             item {
+                Platter(onClick = { onNavigateTo("shortcuts") }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_shortcuts), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Shortcuts", style = MaterialTheme.typography.title3)
+                            Detail("Run them on the iPhone")
+                        }
+                    }
+                }
+            }
+            item {
                 WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
             }
             item {
