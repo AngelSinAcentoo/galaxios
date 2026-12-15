@@ -1,5 +1,28 @@
 # Dónde quedamos
 
+## 2026-12-15
+
+**Integrado en `integracion` (local, sin publicar).**
+
+- `fix/revision-ios` (`900e706`): corrige los 5 hallazgos de /code-review del widget y de No molestar. Evidencia: **solo escrito**, falta CI.
+- `feat/reloj-es` (`f77642f`, `e4af448`, `3fcebcb`): mejoras del inicio del reloj (pasos con el registro apagado, filas sin datos, número formateado, música); logs sin títulos de notificaciones ni quién llama; fondo negro al estar conectado y filas con un solo estilo; regla del estilo Apple Watch. Evidencia: 52 pruebas del reloj en verde e **instalado en el Watch8** (capturas revisadas, solo la pantalla de inicio).
+- La auditoría de la interfaz del reloj que hizo Codex está en `docs/AUDITORIA_RELOJ.md`.
+
+**En curso.** Codex, sin sandbox, en `..\galaxios-worktrees\auditoria` (rama `docs/auditoria`, base `cfb58e1`), trabaja en dos documentos: `docs/AUDITORIA_APP.md` (toda la app) y `docs/INSTALAR_IPHONE.md` (plan para instalar y renovar la app del iPhone desde Windows). El encargo está en el scratchpad de la sesión (`codex-auditoria.md`). Al terminar, revisar el diff e integrar.
+
+**Compilar el reloj.** OneDrive bloquea `app\build` y rompe `mergeDebugResources`. Compila con un init script que manda la salida a `%LOCALAPPDATA%\galaxios-build`:
+
+```groovy
+allprojects { layout.buildDirectory = new File(System.getenv('LOCALAPPDATA'), 'galaxios-build/' + rootProject.name + '/' + project.name) }
+```
+
+**Pendiente.**
+
+- Reloj en español: no se hizo, porque Codex se quedó sin cuota.
+- El propietario debe habilitar Actions en el fork.
+- Autorizar el push de `integracion`.
+- Decidir cómo renovar la firma del iPhone (SideStore con Atajo es la opción preferida).
+
 ## 2026-12-14
 
 **Estado.** Se hizo el fork de sherifrahim/galaxios en `be932f9` (v1.5.0). Se agregaron `AGENTS.md`, `CLAUDE.md`, `docs/CASOS.md` y este archivo en la rama `docs/agents-md`.
