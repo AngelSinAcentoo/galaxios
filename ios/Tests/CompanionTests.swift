@@ -231,6 +231,47 @@ final class WatchAlertTests: XCTestCase {
     }
 }
 
+final class WatchStatusTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_765_800_000)
+
+    func testAShortDropIsNotShown() {
+        let watch = WatchSnapshot(battery: 50, updatedAt: now.addingTimeInterval(-60),
+                                  disconnectedAt: now.addingTimeInterval(-60))
+        XCTAssertFalse(watch.isAway(at: now))
+        XCTAssertTrue(watch.isLive(at: now))
+        XCTAssertEqual(watch.caption(at: now), watch.name)
+    }
+
+    func testALongerDropIsShownWithItsTime() {
+        let since = now.addingTimeInterval(-WatchSnapshot.disconnectGrace)
+        let watch = WatchSnapshot(battery: 50, updatedAt: since, disconnectedAt: since)
+        XCTAssertTrue(watch.isAway(at: now))
+        XCTAssertFalse(watch.isLive(at: now))
+        XCTAssertEqual(watch.caption(at: now), "Disconnected \(WatchSnapshot.moment(since, now))")
+    }
+
+    func testOldDataSaysWhenItWasSeen() {
+        let seen = now.addingTimeInterval(-2 * 3600)
+        let watch = WatchSnapshot(battery: 50, isCharging: true, updatedAt: seen)
+        XCTAssertFalse(watch.isLive(at: now))
+        XCTAssertEqual(watch.caption(at: now), "Seen \(WatchSnapshot.moment(seen, now))")
+    }
+
+    func testConnectedAndRecent() {
+        let watch = WatchSnapshot(battery: 50, isCharging: true, updatedAt: now)
+        XCTAssertTrue(watch.isLive(at: now))
+        XCTAssertEqual(watch.caption(at: now), "Charging")
+    }
+
+    /// Files written before disconnectedAt existed must still load, or the widget goes blank after an update.
+    func testReadsASnapshotFromAnOlderVersion() throws {
+        let old = #"{"name":"Galaxy Watch","battery":70,"isCharging":false,"isBatterySaverOn":false,"isRecording":false,"updatedAt":0}"#
+        let watch = try JSONDecoder().decode(WatchSnapshot.self, from: Data(old.utf8))
+        XCTAssertEqual(watch.battery, 70)
+        XCTAssertNil(watch.disconnectedAt)
+    }
+}
+
 final class ExportTests: XCTestCase {
     private let run = Workout(
         sport: .run, start: 1_765_324_800, end: 1_765_325_400, active: 590, distance: 2000, calories: 150.5, ascent: 12,

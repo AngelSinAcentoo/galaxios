@@ -23,6 +23,11 @@ struct BatteryProvider: TimelineProvider {
         if let watch, !watch.isStale(at: .now) {
             entries.append(BatteryEntry(date: watch.updatedAt.addingTimeInterval(91 * 60), watch: watch))
         }
+        // A drop shows once it has lasted the grace period, unless the app reloads first
+        if let watch, let since = watch.disconnectedAt, !watch.isAway(at: .now) {
+            entries.append(BatteryEntry(date: since.addingTimeInterval(WatchSnapshot.disconnectGrace), watch: watch))
+            entries.sort { $0.date < $1.date }
+        }
         completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(3 * 3600))))
     }
 }
@@ -55,6 +60,8 @@ struct BatteryWidgetView: View {
             .widgetAccentable()
         case .accessoryInline:
             Text("Watch \(percent)")
+        case .systemMedium:
+            MediumBatteryView(watch: entry.watch, now: entry.date)
         default:
             SmallBatteryView(watch: entry.watch, now: entry.date)
         }
@@ -69,6 +76,6 @@ struct BatteryWidget: Widget {
         }
         .configurationDisplayName("Watch Battery")
         .description("See how much charge your Galaxy Watch has left.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

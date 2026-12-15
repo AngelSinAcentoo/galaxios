@@ -118,6 +118,15 @@ final class WatchLink: NSObject, ObservableObject {
         }
     }
 
+    /// Tells the widget when the link dropped; the next status clears it.
+    private func markDisconnected() {
+        guard var snapshot = watch, snapshot.disconnectedAt == nil else { return }
+        snapshot.disconnectedAt = .now
+        watch = snapshot
+        snapshot.save()
+        WidgetCenter.shared.reloadTimelines(ofKind: WatchSnapshot.widgetKind)
+    }
+
     private func forgetLink() {
         characteristics = [:]
         canTalk = false
@@ -165,9 +174,10 @@ final class WatchLink: NSObject, ObservableObject {
         snapshot.isBatterySaverOn = new.isBatterySaverOn
         snapshot.isRecording = new.isRecording
         snapshot.updatedAt = .now
+        snapshot.disconnectedAt = nil
         // iOS limits how often a widget may reload: only for something it shows
         let changed = watch?.battery != snapshot.battery || watch?.isCharging != snapshot.isCharging
-            || watch?.isStale(at: .now) != false
+            || watch?.isStale(at: .now) != false || watch?.disconnectedAt != nil
         onChange?(watch, snapshot)
         watch = snapshot
         snapshot.save()
@@ -247,6 +257,7 @@ extension WatchLink: @preconcurrency CBCentralManagerDelegate {
         default:
             link = .bluetoothOff
             forgetLink()
+            markDisconnected()
         }
     }
 
@@ -273,6 +284,7 @@ extension WatchLink: @preconcurrency CBCentralManagerDelegate {
         _ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?
     ) {
         forgetLink()
+        markDisconnected()
         link = .connecting
         central.connect(peripheral)
     }

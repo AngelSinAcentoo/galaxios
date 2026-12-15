@@ -38,6 +38,8 @@ enum Demo {
     @MainActor private static var widgets: some View {
         let charging = WatchSnapshot(battery: 64, isCharging: true, updatedAt: .now)
         let low = WatchSnapshot(battery: 14, updatedAt: .now.addingTimeInterval(-3 * 3600))
+        let away = WatchSnapshot(battery: 57, isOnWrist: true, isRecording: true,
+                                 updatedAt: .now.addingTimeInterval(-600), disconnectedAt: .now.addingTimeInterval(-300))
         func tile(_ content: some View) -> some View {
             content.padding(16)
                 .frame(width: 158, height: 158)
@@ -53,6 +55,10 @@ enum Demo {
                 tile(SmallBatteryView(watch: low, now: .now))
             }
             TrainingView(training: .example, now: .now)
+                .padding(16)
+                .frame(width: 338, height: 158)
+                .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            MediumBatteryView(watch: away, now: .now)
                 .padding(16)
                 .frame(width: 338, height: 158)
                 .background(.background, in: RoundedRectangle(cornerRadius: 24, style: .continuous))

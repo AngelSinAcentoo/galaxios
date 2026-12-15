@@ -13,6 +13,8 @@ struct WatchSnapshot: Codable, Equatable {
     var isBatterySaverOn = false
     var isRecording = false
     var updatedAt = Date.distantPast
+    /// When the link dropped; nil while connected. Optional so files from older versions still load.
+    var disconnectedAt: Date?
 
     static let example = WatchSnapshot(battery: 82, isOnWrist: true, isRecording: true, updatedAt: .now)
 
