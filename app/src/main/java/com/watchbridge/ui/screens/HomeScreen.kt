@@ -37,6 +37,7 @@ import com.watchbridge.R
 import com.watchbridge.ams.AmsMediaManager
 import com.watchbridge.ble.BondManager
 import com.watchbridge.ble.ConnectionStateMachine.State
+import com.watchbridge.health.HealthRecorder
 import com.watchbridge.health.HealthStore
 import com.watchbridge.health.HealthSummary
 import com.watchbridge.phone.Agenda
@@ -100,7 +101,8 @@ fun HomeScreen(
     fun open(activity: Class<*>) = context.startActivity(Intent(context, activity))
 
     val status = statusOf(state, usingAndroid)
-    WatchList(null, status.color) {
+    // Connected is the normal state: plain black. Color comes down only when something needs a look
+    WatchList(null, if (state == State.READY && !usingAndroid) Color.Transparent else status.color) {
         item { PhoneHeader(status, battery.takeIf { state == State.READY }) }
 
         if (usingAndroid) {
@@ -143,19 +145,11 @@ fun HomeScreen(
             val verse by PhoneLink.verse.collectAsState()
             verse?.let { VerseCard(it) { onNavigateTo("verse") } }
         }
-        item { ActivityCard(health, goal, onNavigateToHealth) }
+        item { ActivityCard(health, goal, HealthRecorder.isEnabled(context), onNavigateToHealth) }
+        // One row shape for every feature: its badge has the color of the screen it opens
         item {
-            Platter(
-                brush = Brush.linearGradient(listOf(Color(0xFF1F5C2E), Color(0xFF12351B))),
-                onClick = { open(WorkoutActivity::class.java) }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_run), null, Modifier.size(30.dp), tint = SystemColors.Green)
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text("Workout", style = MaterialTheme.typography.title3)
-                        Detail("Map, pace, heart rate")
-                    }
-                }
+            NavigationRow("Workout", R.drawable.ic_run, SystemColors.Teal, "Map, pace, heart rate") {
+                open(WorkoutActivity::class.java)
             }
         }
 
@@ -163,47 +157,39 @@ fun HomeScreen(
             item {
                 val book = remember { com.watchbridge.classic.Phonebook.get(context) }
                 val calls by book.calls.collectAsState()
-                Platter(onClick = onNavigateToPhone) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = SystemColors.Green)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Phone", style = MaterialTheme.typography.title3)
-                            val last = calls.firstOrNull()
-                            Detail(if (last != null) last.name.ifBlank { last.number } else "Contacts and calls")
-                        }
-                    }
-                }
+                val last = calls.firstOrNull()
+                NavigationRow(
+                    "Phone", R.drawable.ic_phone, SystemColors.Green,
+                    if (last != null) callLabel(last.name, last.number) else "Contacts and calls",
+                    onClick = onNavigateToPhone
+                )
             }
             item {
-                Platter(onClick = onNavigateToShare) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_swap), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Share", style = MaterialTheme.typography.title3)
-                            Detail("Clipboard and files")
-                        }
-                    }
-                }
+                NavigationRow("Share", R.drawable.ic_share, SystemColors.Indigo, "Clipboard and files", onClick = onNavigateToShare)
             }
             item {
-                Platter(onClick = { onNavigateTo("voice") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(28.dp), tint = SystemColors.Orange)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Voice", style = MaterialTheme.typography.title3)
-                            Detail("Reminders and memos")
-                        }
-                    }
-                }
+                NavigationRow("Voice", R.drawable.ic_mic, SystemColors.Orange, "Reminders and memos") { onNavigateTo("voice") }
             }
-            item {
+            // Without the iPhone app these are empty: one row says what it adds instead of two dead ones
+            val hasWeather = weather?.now(now) != null
+            if (hasWeather) item {
                 WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
             }
-            item {
+            if (agenda != null) item {
                 AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
             }
+            if (!hasWeather && agenda == null) item {
+                NavigationRow("Weather & Calendar", R.drawable.ic_calendar, SystemColors.Blue, "Turn on in the iPhone app") {
+                    context.startActivity(GlanceActivity.intent(context, calendar = false))
+                }
+            }
         }
-        item { MediaCard(media, onNavigateToMedia) }
+        item {
+            NavigationRow(
+                media.title.ifEmpty { "Now Playing" }, R.drawable.ic_music_note, SystemColors.Pink,
+                mediaDetail(media.title, media.artist, media.playerName, media.isPlaying), onClick = onNavigateToMedia
+            )
+        }
         item { NavigationRow("Settings", R.drawable.ic_settings, SystemColors.Gray, onClick = onNavigateToSettings) }
     }
 }
@@ -269,12 +255,16 @@ private fun Detail(text: String) = Text(
 )
 
 @Composable
-private fun ActivityCard(health: HealthSummary, goal: Int, onClick: () -> Unit) = Platter(onClick = onClick) {
+private fun ActivityCard(health: HealthSummary, goal: Int, recording: Boolean, onClick: () -> Unit) = Platter(onClick = onClick) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Ring(health.steps.toFloat() / goal, SystemColors.Pink, Modifier.size(50.dp), 8.dp) {
+        Ring(if (recording) health.steps.toFloat() / goal else 0f, SystemColors.Pink, Modifier.size(50.dp), 8.dp) {
             Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = SystemColors.Pink)
         }
-        Column(Modifier.padding(start = 12.dp)) {
+        // Off, a red 0 reads as a real count: say what turns it on, as the Activity tile does
+        if (!recording) Column(Modifier.padding(start = 12.dp)) {
+            Text("Activity", style = MaterialTheme.typography.title3)
+            Detail("Turn on in Health")
+        } else Column(Modifier.padding(start = 12.dp)) {
             Text("%,d".format(health.steps), style = NumberStyle.copy(fontSize = 21.sp), color = SystemColors.Pink)
             Detail("of %,d steps".format(goal))
             if (health.bpm != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -337,25 +327,6 @@ private fun AgendaCard(agenda: Agenda?, now: Long, onClick: () -> Unit) = Platte
     }
 }
 
-@Composable
-private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = Platter(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(38.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFFB5C74), Color(0xFFFA233B))), RoundedCornerShape(9.dp)
-            ),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(20.dp), tint = Color.White) }
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(
-                media.title.ifEmpty { media.playerName.ifEmpty { "Now Playing" } },
-                style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Detail(media.artist.ifEmpty { if (media.hasPlayer) media.playerName else "Not playing" })
-        }
-    }
-}
-
 /** Today's verse from the Quran, as the iPhone sends it each day. */
 @Composable
 private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) {
@@ -372,4 +343,24 @@ private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) {
             Detail(verse.reference)
         }
     }
+}
+
+/**
+ * A recent call's name, or its number spaced out when there is no name. Some phones copy the
+ * number into the name, so a name made of the number's digits counts as no name.
+ */
+internal fun callLabel(name: String, number: String, format: (String) -> String = ::formatNumber): String {
+    val digits = name.filter(Char::isDigit)
+    val isNumber = name.isBlank() || (digits.isNotEmpty() && digits == number.filter(Char::isDigit))
+    return if (isNumber) format(number.ifBlank { name }) else name
+}
+
+private fun formatNumber(number: String): String =
+    android.telephony.PhoneNumberUtils.formatNumber(number, java.util.Locale.getDefault().country) ?: number
+
+/** Under the track: who plays it while it plays; otherwise that nothing is playing. */
+internal fun mediaDetail(title: String, artist: String, playerName: String, isPlaying: Boolean): String = when {
+    title.isEmpty() -> "Not playing"
+    !isPlaying -> "Paused"
+    else -> artist.ifEmpty { playerName }
 }

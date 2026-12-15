@@ -90,11 +90,20 @@ fun Platter(
     )
 }
 
-/** A white symbol on a round colored badge. */
+/**
+ * A white symbol on a round colored badge. Tinted, the symbol takes the color on a dark shade of
+ * it, as the round buttons do: rows stay calm on black and their colors stay readable.
+ */
 @Composable
-fun IconBadge(@DrawableRes icon: Int, color: Color, size: Dp = 30.dp) {
-    Box(Modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, Modifier.size(size * 0.58f), tint = Color.White)
+fun IconBadge(@DrawableRes icon: Int, color: Color, size: Dp = 30.dp, tinted: Boolean = false) {
+    // Gray is "no color": its tinted symbol would be gray on gray, so it stays white
+    val neutral = color == SystemColors.Gray
+    val fill = if (!tinted) color else if (neutral) SystemColors.Platter else color.copy(alpha = 0.22f)
+    Box(Modifier.size(size).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(icon), null, Modifier.size(size * 0.58f),
+            tint = if (!tinted || neutral) Color.White else color
+        )
     }
 }
 
@@ -108,7 +117,7 @@ fun NavigationRow(
             .defaultMinSize(minHeight = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconBadge(icon, color)
+        IconBadge(icon, color, size = 34.dp, tinted = true)
         RowText(title, detail, Modifier.padding(start = 10.dp))
     }
 }
