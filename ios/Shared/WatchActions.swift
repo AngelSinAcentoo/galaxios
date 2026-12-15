@@ -7,6 +7,7 @@ enum WatchActions {
     /// False when the watch isn't near.
     static var findWatch: ((Bool) async -> Bool)?
     static var setDoNotDisturb: ((Bool) -> Void)?
+    static var setDoNotDisturbWhenNear: ((Bool) async throws -> Void)?
 }
 
 struct WatchNotNear: Error, CustomLocalizedStringResourceConvertible {
@@ -21,6 +22,21 @@ struct FindWatchIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         guard await WatchActions.findWatch?(true) == true else { throw WatchNotNear() }
+        return .result()
+    }
+}
+
+@available(iOS 18.0, *)
+struct WatchDNDControlIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Do Not Disturb on Watch"
+    static let isDiscoverable = false
+
+    @Parameter(title: "On") var value: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let apply = WatchActions.setDoNotDisturbWhenNear else { throw WatchNotNear() }
+        try await apply(value)
         return .result()
     }
 }

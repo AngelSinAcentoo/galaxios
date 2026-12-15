@@ -15,4 +15,12 @@ Formato de cada caso:
 - Evidencia: verificado en dispositivo / verificado en CI / solo escrito
 ```
 
-Todavía no hay casos.
+## §1 · Mostrar No molestar antes de que responda el reloj
+
+- Fecha: 2026-12-14.
+- Dispositivo y versión: revisión de código de Galaxios 1.5.0 para Watch8 e iPhone 17, sin prueba física.
+- Síntoma: el interruptor de la app podía mostrar el valor pedido aunque el reloj no hubiera aplicado el cambio.
+- Causa: `Companion.setDoNotDisturb` cambiaba el valor al encolar el mensaje en `WatchLink.send`. El reloj puede rechazarlo por falta de permiso.
+- Regla: mostrar el valor de `state.dnd`. El control de iOS exige un reporte posterior al envío con permiso y valor coincidente. Si falta el estado, no asumir que está desactivado.
+- Prueba: `ios/Tests/WatchControlTests.swift`, `testConfirmationRequiresANewMatchingReportWithPermission` y `testMissingDisconnectedOrStaleWatchIsNotOff`.
+- Evidencia: solo escrito.

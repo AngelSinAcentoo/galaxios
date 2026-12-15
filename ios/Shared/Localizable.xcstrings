@@ -492,6 +492,28 @@
         }
       }
     },
+    "Allow Galaxios to change Do Not Disturb on your watch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Galaxios to change Do Not Disturb on your watch."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite que Galaxios cambie el modo No molestar en tu reloj."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite que Galaxios cambie el modo No molestar en tu reloj."
+          }
+        }
+      }
+    },
     "Allow Notifications": {
       "localizations": {
         "es": {
@@ -976,7 +998,19 @@
     },
     "Do Not Disturb on Watch": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Disturb on Watch"
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No molestar en el reloj"
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "No molestar en el reloj"
@@ -1156,7 +1190,19 @@
     },
     "Find My Watch": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find My Watch"
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar mi reloj"
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Buscar mi reloj"
@@ -1907,9 +1953,43 @@
         }
       }
     },
+    "Off · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado · %@"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado · %@"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activado"
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Activado"
@@ -1963,6 +2043,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "En tu muñeca"
+          }
+        }
+      }
+    },
+    "On · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activado · %@"
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activado · %@"
           }
         }
       }
@@ -2083,7 +2185,19 @@
     },
     "Plays a loud sound on your Galaxy Watch.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays a loud sound on your Galaxy Watch."
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce un sonido fuerte en tu Galaxy Watch."
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Reproduce un sonido fuerte en tu Galaxy Watch."
@@ -2093,7 +2207,19 @@
     },
     "Plays a sound on your Galaxy Watch.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays a sound on your Galaxy Watch."
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce un sonido en tu Galaxy Watch."
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Reproduce un sonido en tu Galaxy Watch."
@@ -2998,7 +3124,19 @@
     },
     "Turns Do Not Disturb on your Galaxy Watch on or off.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns Do Not Disturb on your Galaxy Watch on or off."
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa o desactiva No molestar en tu Galaxy Watch."
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Activa o desactiva No molestar en tu Galaxy Watch."
@@ -3382,6 +3520,28 @@
         }
       }
     },
+    "Your watch did not confirm Do Not Disturb.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your watch did not confirm Do Not Disturb."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu reloj no confirmó el estado de No molestar."
+          }
+        },
+        "es-MX": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu reloj no confirmó el estado de No molestar."
+          }
+        }
+      }
+    },
     "Your watch has %lld percent left.": {
       "localizations": {
         "es": {
@@ -3404,7 +3564,19 @@
     },
     "Your watch isn't connected right now.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your watch isn't connected right now."
+          }
+        },
         "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu reloj está desconectado."
+          }
+        },
+        "es-MX": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu reloj está desconectado."

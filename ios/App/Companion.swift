@@ -18,8 +18,9 @@ final class Companion: ObservableObject {
 
     @Published private(set) var isWatchRinging = false
     /// Nil until the watch has said so.
-    @Published private(set) var watchDoNotDisturb: Bool?
-    @Published private(set) var canSetDoNotDisturb = false
+    @Published private var reportedDND: WatchDND?
+    var watchDoNotDisturb: Bool? { reportedDND?.isOn }
+    var canSetDoNotDisturb: Bool { reportedDND?.allowed == true }
     @Published var showsCamera = false
     @Published var maxHeartRate = UserDefaults.standard.object(forKey: "maxHeartRate") as? Int ?? 190 {
         didSet {
@@ -60,8 +61,7 @@ final class Companion: ObservableObject {
         #if DEBUG
         if Demo.isOn {
             library = WorkoutLibrary(folder: nil, workouts: Demo.workouts)
-            watchDoNotDisturb = false
-            canSetDoNotDisturb = true
+            reportedDND = WatchDND(isOn: false, allowed: true, receivedAt: .now)
             return
         }
         #endif
@@ -89,6 +89,13 @@ final class Companion: ObservableObject {
             .sink { [weak self] _ in self?.tellBattery() }.store(in: &subscriptions)
         WatchActions.findWatch = { [weak self] on in await self?.findWatchWhenNear(on) ?? false }
         WatchActions.setDoNotDisturb = { [weak self] on in self?.setDoNotDisturb(on) }
+        WatchActions.setDoNotDisturbWhenNear = { [weak self] on in
+            guard let self else { throw WatchNotNear() }
+            try await self.setDoNotDisturbWhenNear(on)
+        }
+        link.$canTalk.removeDuplicates().sink { [weak self] ready in
+            if !ready { self?.updateDND(nil) }
+        }.store(in: &subscriptions)
     }
 
     // MARK: Talking to the watch
@@ -192,8 +199,7 @@ final class Companion: ObservableObject {
         case "done":
             if let id = json["id"] as? String { agenda.complete(id) }
         case "state":
-            watchDoNotDisturb = json["dnd"] as? Bool
-            canSetDoNotDisturb = json["dndAllowed"] as? Bool ?? false
+            updateDND(WatchDND.decode(message, at: .now))
         case "cam":
             handleCamera(json["do"] as? String)
         default:
@@ -301,12 +307,34 @@ final class Companion: ObservableObject {
     }
 
     func setDoNotDisturb(_ on: Bool) {
-        if link.send(Message.json("dnd", ["on": on])) {
-            waitingDoNotDisturb = nil
-            watchDoNotDisturb = on
-        } else {
-            waitingDoNotDisturb = on
+        waitingDoNotDisturb = link.send(Message.json("dnd", ["on": on])) ? nil : on
+    }
+
+    private func updateDND(_ report: WatchDND?) {
+        reportedDND = report
+        if #available(iOS 18.0, *) {
+            WatchDND.save(report)
+            ControlCenter.shared.reloadControls(ofKind: WatchDND.controlKind)
         }
+    }
+
+    /// El control requiere confirmación inmediata. Solo Atajos y Enfoque pueden esperar a la reconexión.
+    private func setDoNotDisturbWhenNear(_ on: Bool) async throws {
+        for _ in 0..<20 where !link.canTalk || reportedDND == nil {
+            try await Task.sleep(for: .milliseconds(400))
+        }
+        guard link.canTalk else { throw WatchNotNear() }
+        guard let reportedDND else { throw WatchDND.Failure.unconfirmed }
+        guard reportedDND.allowed else { throw WatchDND.Failure.denied }
+        try Task.checkCancellation()
+        let sentAt = Date.now
+        guard link.send(Message.json("dnd", ["on": on])) else { throw WatchNotNear() }
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(100))
+            guard link.canTalk else { throw WatchNotNear() }
+            if try self.reportedDND?.confirms(on, after: sentAt) == true { return }
+        }
+        throw WatchDND.Failure.unconfirmed
     }
 
     func setWeather(_ on: Bool) {

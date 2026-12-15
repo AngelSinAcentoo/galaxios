@@ -10,7 +10,10 @@ struct GalaxiosWidgets: WidgetBundle {
         TrainingWidget()
         VerseWidget()
         PrayerWidget()
-        if #available(iOS 18.0, *) { FindWatchControl() }
+        if #available(iOS 18.0, *) {
+            FindWatchControl()
+            WatchDNDControl()
+        }
     }
 }
 
@@ -57,5 +60,31 @@ struct FindWatchControl: ControlWidget {
         }
         .displayName("Find My Watch")
         .description("Plays a sound on your Galaxy Watch.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct WatchDNDControl: ControlWidget {
+    struct Provider: ControlValueProvider {
+        var previewValue: WatchDND { WatchDND(isOn: false, allowed: true, receivedAt: .now) }
+
+        func currentValue() async throws -> WatchDND {
+            try WatchDND.current(WatchDND.load(), watch: WatchSnapshot.load(), at: .now)
+        }
+    }
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: WatchDND.controlKind, provider: Provider()) { report in
+            ControlWidgetToggle("Do Not Disturb on Watch", isOn: report.isOn, action: WatchDNDControlIntent()) { on in
+                let time = WatchSnapshot.moment(report.receivedAt, .now)
+                Label {
+                    if on { Text("On · \(time)") } else { Text("Off · \(time)") }
+                } icon: {
+                    Image(systemName: on ? "moon.fill" : "moon")
+                }
+            }
+        }
+        .displayName("Do Not Disturb on Watch")
+        .description("Turns Do Not Disturb on your Galaxy Watch on or off.")
     }
 }
