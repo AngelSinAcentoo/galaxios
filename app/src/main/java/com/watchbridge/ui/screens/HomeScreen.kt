@@ -101,7 +101,8 @@ fun HomeScreen(
     fun open(activity: Class<*>) = context.startActivity(Intent(context, activity))
 
     val status = statusOf(state, usingAndroid)
-    WatchList(null, status.color) {
+    // Connected is the normal state: plain black. Color comes down only when something needs a look
+    WatchList(null, if (state == State.READY && !usingAndroid) Color.Transparent else status.color) {
         item { PhoneHeader(status, battery.takeIf { state == State.READY }) }
 
         if (usingAndroid) {
@@ -145,18 +146,10 @@ fun HomeScreen(
             verse?.let { VerseCard(it) { onNavigateTo("verse") } }
         }
         item { ActivityCard(health, goal, HealthRecorder.isEnabled(context), onNavigateToHealth) }
+        // One row shape for every feature: its badge has the color of the screen it opens
         item {
-            Platter(
-                brush = Brush.linearGradient(listOf(Color(0xFF1F5C2E), Color(0xFF12351B))),
-                onClick = { open(WorkoutActivity::class.java) }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_run), null, Modifier.size(30.dp), tint = SystemColors.Green)
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text("Workout", style = MaterialTheme.typography.title3)
-                        Detail("Map, pace, heart rate")
-                    }
-                }
+            NavigationRow("Workout", R.drawable.ic_run, SystemColors.Teal, "Map, pace, heart rate") {
+                open(WorkoutActivity::class.java)
             }
         }
 
@@ -164,38 +157,18 @@ fun HomeScreen(
             item {
                 val book = remember { com.watchbridge.classic.Phonebook.get(context) }
                 val calls by book.calls.collectAsState()
-                Platter(onClick = onNavigateToPhone) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = SystemColors.Green)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Phone", style = MaterialTheme.typography.title3)
-                            val last = calls.firstOrNull()
-                            Detail(if (last != null) callLabel(last.name, last.number) else "Contacts and calls")
-                        }
-                    }
-                }
+                val last = calls.firstOrNull()
+                NavigationRow(
+                    "Phone", R.drawable.ic_phone, SystemColors.Green,
+                    if (last != null) callLabel(last.name, last.number) else "Contacts and calls",
+                    onClick = onNavigateToPhone
+                )
             }
             item {
-                Platter(onClick = onNavigateToShare) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_swap), null, Modifier.size(28.dp), tint = SystemColors.Indigo)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Share", style = MaterialTheme.typography.title3)
-                            Detail("Clipboard and files")
-                        }
-                    }
-                }
+                NavigationRow("Share", R.drawable.ic_share, SystemColors.Indigo, "Clipboard and files", onClick = onNavigateToShare)
             }
             item {
-                Platter(onClick = { onNavigateTo("voice") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(28.dp), tint = SystemColors.Orange)
-                        Column(Modifier.padding(start = 10.dp)) {
-                            Text("Voice", style = MaterialTheme.typography.title3)
-                            Detail("Reminders and memos")
-                        }
-                    }
-                }
+                NavigationRow("Voice", R.drawable.ic_mic, SystemColors.Orange, "Reminders and memos") { onNavigateTo("voice") }
             }
             // Without the iPhone app these are empty: one row says what it adds instead of two dead ones
             val hasWeather = weather?.now(now) != null
@@ -206,15 +179,17 @@ fun HomeScreen(
                 AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
             }
             if (!hasWeather && agenda == null) item {
-                Platter(onClick = { context.startActivity(GlanceActivity.intent(context, calendar = false)) }) {
-                    Column {
-                        Text("Weather & Calendar", style = MaterialTheme.typography.title3)
-                        Detail("Turn on in the iPhone app")
-                    }
+                NavigationRow("Weather & Calendar", R.drawable.ic_calendar, SystemColors.Blue, "Turn on in the iPhone app") {
+                    context.startActivity(GlanceActivity.intent(context, calendar = false))
                 }
             }
         }
-        item { MediaCard(media, onNavigateToMedia) }
+        item {
+            NavigationRow(
+                media.title.ifEmpty { "Now Playing" }, R.drawable.ic_music_note, SystemColors.Pink,
+                mediaDetail(media.title, media.artist, media.playerName, media.isPlaying), onClick = onNavigateToMedia
+            )
+        }
         item { NavigationRow("Settings", R.drawable.ic_settings, SystemColors.Gray, onClick = onNavigateToSettings) }
     }
 }
@@ -348,25 +323,6 @@ private fun AgendaCard(agenda: Agenda?, now: Long, onClick: () -> Unit) = Platte
                     else -> "${agenda.reminders.size} reminder" + if (agenda.reminders.size == 1) "" else "s"
                 }
             )
-        }
-    }
-}
-
-@Composable
-private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = Platter(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(38.dp).background(
-                Brush.linearGradient(listOf(Color(0xFFFB5C74), Color(0xFFFA233B))), RoundedCornerShape(9.dp)
-            ),
-            contentAlignment = Alignment.Center
-        ) { Icon(painterResource(R.drawable.ic_music_note), null, Modifier.size(20.dp), tint = Color.White) }
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(
-                media.title.ifEmpty { media.playerName.ifEmpty { "Now Playing" } },
-                style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Detail(mediaDetail(media.title, media.artist, media.playerName, media.isPlaying))
         }
     }
 }
