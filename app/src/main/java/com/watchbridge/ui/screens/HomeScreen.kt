@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Icon
+import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
@@ -119,6 +120,16 @@ fun HomeScreen(
             }
             State.DISCONNECTED, State.WAITING_TO_RECONNECT, State.WAITING_FOR_PHONE -> item {
                 CapsuleButton("Reconnect", icon = R.drawable.ic_bluetooth, onClick = onReconnect)
+            }
+            State.NOT_SHARING -> item {
+                Text(
+                    "On the iPhone, open Settings > Bluetooth, tap ⓘ next to this watch and turn on " +
+                        "Share System Notifications.",
+                    style = MaterialTheme.typography.caption2,
+                    color = SystemColors.SecondaryLabel,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                )
             }
             else -> Unit
         }
@@ -220,6 +231,7 @@ private fun statusOf(state: State, usingAndroid: Boolean): Status {
         State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
             Status("Connecting…", null, SystemColors.Blue, busy = true)
         State.READY -> Status("iPhone", "Connected", SystemColors.Green)
+        State.NOT_SHARING -> Status("No Notifications", "The iPhone isn't sharing them", SystemColors.Orange)
         State.DISCONNECTED -> Status("Disconnected", null, SystemColors.Red)
         State.WAITING_TO_RECONNECT -> Status("Disconnected", "Trying again soon", SystemColors.Orange)
         State.WAITING_FOR_PHONE -> Status("Out of Reach", "Connects when it's near", SystemColors.Orange)

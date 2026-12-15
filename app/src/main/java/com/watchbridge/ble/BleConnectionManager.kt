@@ -42,6 +42,8 @@ class BleConnectionManager(
     companion object {
         private const val TAG = "BleConnectionManager"
         private const val DESIRED_MTU = 256
+        /** How often to look again while the iPhone isn't sharing notifications. */
+        private const val SHARING_CHECK_MS = 120_000L
         private const val BOND_TIMEOUT_MS = 30_000L
 
         // Standard Battery Service, which iOS offers to bonded accessories
@@ -61,6 +63,8 @@ class BleConnectionManager(
         BONDING,
         SUBSCRIBING,
         READY,
+        /** Connected, but the iPhone offers no notifications (Share System Notifications is off). */
+        NOT_SHARING,
         DISCONNECTING
     }
 
@@ -281,9 +285,20 @@ class BleConnectionManager(
                     val retried = gatt.discoverServices()
                     Log.i(TAG, "Retry discoverServices: $retried")
                     waitForServiceDiscoveryAndSubscribe(gatt, attempt + 1)
+                } else if (!refreshedServices) {
+                    // Android keeps a copy of a paired iPhone's services, and an old one can lack
+                    // ANCS though the iPhone offers it: look them up afresh, keeping the link
+                    Log.i(TAG, "ANCS not in the stored services: looking them up afresh")
+                    refreshedServices = true
+                    _connectionState.value = ConnectionState.DISCOVERING_SERVICES
+                    refreshDeviceCache()
+                        .fail { _, status -> Log.w(TAG, "Couldn't clear the stored services: $status") }
+                        .enqueue()
                 } else {
-                    Log.e(TAG, "ANCS not found after bonding + retries")
-                    _connectionState.value = ConnectionState.DISCONNECTED
+                    // Stay connected: iOS says when its services change, and we look again now and then
+                    Log.e(TAG, "The iPhone isn't sharing notifications with the watch")
+                    _connectionState.value = ConnectionState.NOT_SHARING
+                    checkSharingLater()
                 }
             }
             .enqueue()
@@ -400,6 +415,16 @@ class BleConnectionManager(
                 disconnect().enqueue()
             }
         }
+    }
+
+    /** While the iPhone isn't sharing notifications, look again every couple of minutes. */
+    private fun checkSharingLater() {
+        val generation = connectGeneration
+        mainHandler.postDelayed({
+            if (generation != connectGeneration || _connectionState.value != ConnectionState.NOT_SHARING) return@postDelayed
+            Log.i(TAG, "Looking for ANCS again")
+            refreshDeviceCache().enqueue()
+        }, SHARING_CHECK_MS)
     }
 
     /** The phone's own name, a fallback for when the watch's Bluetooth has no name for it. */

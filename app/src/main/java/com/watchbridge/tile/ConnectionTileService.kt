@@ -81,6 +81,8 @@ class ConnectionTileService : GlanceTile() {
             ?: return Status("Not Running", "Start it to connect", RED, "Start", ReconnectActivity::class.java)
         return when (state) {
             State.READY -> Status("Connected", "iPhone", GREEN, "Use Android", UseAndroidActivity::class.java)
+            State.NOT_SHARING ->
+                Status("No Notifications", "Turn on sharing on iPhone", ORANGE, "Open", MainActivity::class.java)
             State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
                 Status("Connecting…", "To your iPhone", BLUE, "Open", MainActivity::class.java)
             State.WAITING_TO_RECONNECT ->

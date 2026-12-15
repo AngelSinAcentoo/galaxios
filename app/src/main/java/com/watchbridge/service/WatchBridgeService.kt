@@ -257,6 +257,7 @@ class WatchBridgeService : Service() {
                     ConnectionStateMachine.State.CONNECTING -> "Connecting..."
                     ConnectionStateMachine.State.CONNECTED -> "Bonding & discovering..."
                     ConnectionStateMachine.State.READY -> "Connected to phone"
+                    ConnectionStateMachine.State.NOT_SHARING -> "Connected, but the iPhone isn't sharing notifications"
                     ConnectionStateMachine.State.DISCONNECTED -> "Disconnected"
                     ConnectionStateMachine.State.WAITING_TO_RECONNECT -> "Waiting to reconnect..."
                     ConnectionStateMachine.State.RECONNECTING -> "Reconnecting..."

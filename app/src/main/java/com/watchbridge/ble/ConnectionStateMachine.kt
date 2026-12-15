@@ -60,6 +60,8 @@ class ConnectionStateMachine(
         WAITING_FOR_PHONE,
         /** The watch's Bluetooth is off: nothing to try until it's back on. */
         BLUETOOTH_OFF,
+        /** Connected, but the iPhone isn't sharing notifications with the watch. */
+        NOT_SHARING,
         /** No bonded iPhone to reconnect to; the user has to pair again. */
         FAILED
     }
@@ -297,6 +299,11 @@ class ConnectionStateMachine(
                 Log.i(TAG, "Bonding in progress — suppressing auto-reconnect")
             }
 
+            BleConnectionManager.ConnectionState.NOT_SHARING -> {
+                _state.value = State.NOT_SHARING
+                lastConnectedTimestamp = System.currentTimeMillis()
+            }
+
             BleConnectionManager.ConnectionState.READY -> {
                 _state.value = State.READY
                 // Reset backoff on successful connection
@@ -320,7 +327,8 @@ class ConnectionStateMachine(
                     previousState == State.BLUETOOTH_OFF
                 ) return
 
-                val wasReady = previousState == State.READY || previousState == State.CONNECTED
+                val wasReady = previousState == State.READY || previousState == State.CONNECTED ||
+                    previousState == State.NOT_SHARING
                 // If a failed attempt just scheduled a retry, keep showing that instead
                 if (!_state.compareAndSet(previousState, State.DISCONNECTED)) return
 
