@@ -106,7 +106,7 @@ struct VerseWidgetView: View {
         if let verse = entry.verse {
             content(verse)
         } else {
-            TurnOnView(feature: "Verse of the Day", symbol: "book.closed.fill")
+            TurnOnView(feature: String(localized: "Verse of the Day"), symbol: "book.closed.fill")
         }
     }
 
@@ -286,7 +286,7 @@ struct PrayerWidgetView: View {
         if let next = entry.next {
             content(next)
         } else if !entry.settings.prayersOn {
-            TurnOnView(feature: "Prayer Times", symbol: "moon.stars.fill")
+            TurnOnView(feature: String(localized: "Prayer Times"), symbol: "moon.stars.fill")
         } else {
             Text("Open Galaxios to find where you are.").font(.footnote).multilineTextAlignment(.center)
         }

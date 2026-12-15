@@ -15,7 +15,7 @@ final class PhoneFinder: ObservableObject {
         guard !isRinging else { return }
         isRinging = true
         onChange?(true)
-        Alerts.show(Self.notification, title: "Here I Am", text: "Your watch is looking for this iPhone.", sound: Self.sound)
+        Alerts.show(Self.notification, title: "Here I Am", text: String(localized: "Your watch is looking for this iPhone."), sound: Self.sound)
         play()
         timeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(60))
@@ -103,9 +103,9 @@ final class PhoneFinder: ObservableObject {
 enum Alerts {
     static let camera = "camera", battery = "battery", goal = "goal", shared = "shared"
 
-    static func show(_ id: String, title: String, text: String, sound: UNNotificationSound = .default) {
+    static func show(_ id: String, title: LocalizedStringResource, text: String, sound: UNNotificationSound = .default) {
         let content = UNMutableNotificationContent()
-        content.title = title
+        content.title = String(localized: title)
         content.body = text
         content.sound = sound
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))

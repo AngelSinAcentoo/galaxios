@@ -19,12 +19,12 @@ enum Metric: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .steps: "Steps"
-        case .heartRate: "Heart Rate"
-        case .distance: "Distance"
-        case .sleep: "Sleep"
-        case .energy: "Total Energy"
-        case .floors: "Flights Climbed"
+        case .steps: String(localized: "Steps")
+        case .heartRate: String(localized: "Heart Rate")
+        case .distance: String(localized: "Distance")
+        case .sleep: String(localized: "Sleep")
+        case .energy: String(localized: "Total Energy")
+        case .floors: String(localized: "Flights Climbed")
         }
     }
 
@@ -66,12 +66,12 @@ enum Metric: String, CaseIterable, Identifiable {
 
     var unit: String {
         switch self {
-        case .steps: "steps"
-        case .heartRate: "BPM"
+        case .steps: String(localized: "steps")
+        case .heartRate: String(localized: "BPM")
         case .distance: DistanceUnits.current.name
-        case .sleep: "hr"
+        case .sleep: String(localized: "hr")
         case .energy: "kcal"
-        case .floors: "floors"
+        case .floors: String(localized: "floors")
         }
     }
 

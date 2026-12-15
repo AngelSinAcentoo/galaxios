@@ -91,7 +91,7 @@ struct WorkoutView: View {
                 .frame(width: 48, height: 48)
                 .background(workout.sport.color.opacity(0.15), in: Circle())
             VStack(alignment: .leading, spacing: 1) {
-                Text(workout.sport.title).font(.headline)
+                Text(String(localized: String.LocalizationValue(workout.sport.title))).font(.headline)
                 Text(workout.startDate.formatted(date: .complete, time: .shortened))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -136,8 +136,8 @@ struct WorkoutView: View {
             }
             if workout.ascent >= 1 { Stat("Elevation Gain", units.heightText(workout.ascent), units.heightName) }
             if let average = workout.averageHeartRate {
-                Stat("Average Heart Rate", "\(average)", "BPM")
-                Stat("Highest Heart Rate", "\(workout.heartRates.max() ?? average)", "BPM")
+                Stat("Average Heart Rate", "\(average)", Metric.heartRate.unit)
+                Stat("Highest Heart Rate", "\(workout.heartRates.max() ?? average)", Metric.heartRate.unit)
             }
             if workout.calories >= 1 { Stat("Calories", "\(Int(workout.calories))", "kcal") }
             if let effort = workout.effort(maxHeartRate: companion.maxHeartRate) { Stat("Effort", "\(effort)") }
@@ -154,7 +154,7 @@ struct WorkoutView: View {
             let speeds = workout.speeds()
             if speeds.count > 5 {
                 TraceCard(
-                    title: workout.sport.showsSpeed ? "Speed" : "Pace", color: .blue, workout: workout,
+                    title: workout.sport.showsSpeed ? String(localized: "Speed") : String(localized: "Pace"), color: .blue, workout: workout,
                     samples: speeds, isDistance: true, startsAtZero: workout.sport.showsSpeed, touched: $touched
                 ) { "\(units.rate($0, workout.sport)) \(units.rateUnit(workout.sport))" }
             }
@@ -164,9 +164,9 @@ struct WorkoutView: View {
         }
         if rates.count > 5 {
             TraceCard(
-                title: "Heart Rate", color: .pink, workout: workout, samples: rates, isDistance: isDistance,
+                title: String(localized: "Heart Rate"), color: .pink, workout: workout, samples: rates, isDistance: isDistance,
                 touched: $touched
-            ) { "\(Int($0)) BPM" }
+            ) { String(localized: "\(Int($0)) BPM") }
         }
         let heights = workout.points.indices.compactMap { index in
             workout.points[index].altitude.map {
@@ -175,7 +175,7 @@ struct WorkoutView: View {
         }
         if isDistance, heights.count > 5 {
             TraceCard(
-                title: "Elevation", color: .green, workout: workout, samples: heights, isDistance: true,
+                title: String(localized: "Elevation"), color: .green, workout: workout, samples: heights, isDistance: true,
                 smallestSpan: 20, isFilled: true, touched: $touched
             ) { "\(Int($0.rounded())) \(units.heightName)" }
         }
@@ -221,7 +221,7 @@ struct WorkoutView: View {
                 ForEach(Array(minutes.enumerated()).reversed(), id: \.offset) { zone, value in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("\(zone + 1)  \(HeartZone.names[zone])").font(.subheadline.weight(.medium))
+                            Text("\(zone + 1)  \(String(localized: HeartZone.names[zone]))").font(.subheadline.weight(.medium))
                             Text(HeartZone.range(zone, max: companion.maxHeartRate))
                                 .font(.caption).foregroundStyle(.secondary)
                             Spacer()
@@ -252,9 +252,9 @@ enum RouteColoring: CaseIterable, Identifiable {
 
     func title(_ sport: Sport) -> String {
         switch self {
-        case .plain: "Route"
-        case .pace: sport.showsSpeed ? "Speed" : "Pace"
-        case .heartRate: "Heart Rate"
+        case .plain: String(localized: "Route")
+        case .pace: sport.showsSpeed ? String(localized: "Speed") : String(localized: "Pace")
+        case .heartRate: String(localized: "Heart Rate")
         }
     }
 }

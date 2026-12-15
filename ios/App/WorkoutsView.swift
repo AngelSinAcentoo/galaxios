@@ -41,7 +41,9 @@ private struct WorkoutFeed: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         Picker("Sport", selection: $sport) {
-                            ForEach(SportGroup.allCases) { Text($0.rawValue).tag($0) }
+                            ForEach(SportGroup.allCases) {
+                                Text(String(localized: String.LocalizationValue($0.rawValue))).tag($0)
+                            }
                         }
                         .pickerStyle(.segmented)
                         WeeklyCard(workouts: shown)
@@ -76,7 +78,7 @@ private struct WorkoutFeed: View {
 }
 
 private struct ShortcutCard: View {
-    let title: String, symbol: String, color: Color
+    let title: LocalizedStringResource, symbol: String, color: Color
 
     var body: some View {
         HStack {
@@ -119,7 +121,7 @@ private struct WeeklyCard: View {
                 BarMark(
                     x: .value("Week", week.start, unit: .weekOfYear),
                     y: .value(
-                        usesTime ? "Hours" : "Distance",
+                        usesTime ? String(localized: "Hours") : String(localized: "Distance"),
                         usesTime ? Double(week.active) / 3600 : week.distance / units.metres
                     ),
                     width: .ratio(0.62)
@@ -152,8 +154,8 @@ private struct WeeklyCard: View {
     }
 
     private func title(_ week: TrainingWeek) -> String {
-        if Calendar.current.isDate(week.start, equalTo: .now, toGranularity: .weekOfYear) { return "This Week" }
-        return "Week of \(week.start.formatted(.dateTime.day().month()))"
+        if Calendar.current.isDate(week.start, equalTo: .now, toGranularity: .weekOfYear) { return String(localized: "This Week") }
+        return String(localized: "Week of \(week.start.formatted(.dateTime.day().month()))")
     }
 }
 
@@ -166,9 +168,9 @@ extension Int {
 
 /// A small title over a number.
 struct Stat: View {
-    let title: String, value: String, unit: String?
+    let title: LocalizedStringResource, value: String, unit: String?
 
-    init(_ title: String, _ value: String, _ unit: String? = nil) {
+    init(_ title: LocalizedStringResource, _ value: String, _ unit: String? = nil) {
         (self.title, self.value, self.unit) = (title, value, unit)
     }
 
@@ -214,7 +216,7 @@ private struct WorkoutCard: View {
                 }
                 Stat("Time", workout.active.clock)
                 if workout.distance <= 50, let rate = workout.averageHeartRate {
-                    Stat("Avg Heart Rate", "\(rate)", "BPM")
+                    Stat("Avg Heart Rate", "\(rate)", Metric.heartRate.unit)
                 }
             }
             if workout.hasRoute {
@@ -289,7 +291,7 @@ struct RecordsView: View {
     private func row(_ record: PersonalRecord) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.title).font(.headline)
+                Text(String(localized: String.LocalizationValue(record.title))).font(.headline)
                 Text(record.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.subheadline).foregroundStyle(.secondary)
             }

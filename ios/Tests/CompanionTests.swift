@@ -1,6 +1,20 @@
 import XCTest
 @testable import Galaxios
 
+final class LocalizationTests: XCTestCase {
+    func testSpanishResources() throws {
+        let url = try XCTUnwrap(Bundle(for: WatchLink.self).url(forResource: "es", withExtension: "lproj"))
+        let spanish = try XCTUnwrap(Bundle(url: url))
+        XCTAssertEqual(String(localized: "Summary", bundle: spanish), "Resumen")
+        XCTAssertEqual(String(localized: "\(1) steps", bundle: spanish), "1 paso")
+        XCTAssertEqual(String(localized: "\(2) steps", bundle: spanish), "2 pasos")
+        XCTAssertEqual(
+            String(localized: "NSCalendarsFullAccessUsageDescription", table: "InfoPlist", bundle: spanish),
+            "Muestra tus próximos eventos en el reloj."
+        )
+    }
+}
+
 private func bytes(_ hex: String) -> Data {
     let digits = Array(hex.filter { !$0.isWhitespace })
     return Data(stride(from: 0, to: digits.count, by: 2).map { UInt8(String(digits[$0...$0 + 1]), radix: 16)! })
@@ -100,7 +114,7 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(run.effort(maxHeartRate: 190), 30)
         XCTAssertEqual(HeartZone.index(of: 80, max: 190), 0)
         XCTAssertEqual(HeartZone.index(of: 190, max: 190), 4)
-        XCTAssertEqual(HeartZone.range(2, max: 200), "140–159 BPM")
+        XCTAssertEqual(HeartZone.range(2, max: 200), "140–159 \(Metric.heartRate.unit)")
     }
 
     func testUnits() {

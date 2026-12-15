@@ -1,0 +1,75 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Find my watch with ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Find my watch with ${applicationName}",
+              "Ring my watch with ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Busca mi reloj con ${applicationName}",
+              "Haz sonar mi reloj con ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "My steps in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "My steps in ${applicationName}",
+              "How many steps today in ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Mis pasos en ${applicationName}",
+              "Cuántos pasos llevo hoy en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Watch battery in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Watch battery in ${applicationName}",
+              "How much battery does my watch have in ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Batería del reloj en ${applicationName}",
+              "Cuánta batería tiene mi reloj en ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.1"
+}

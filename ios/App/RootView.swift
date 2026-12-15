@@ -107,13 +107,13 @@ struct ControlsView: View {
                     Text("Alerts")
                 } footer: {
                     Text(alertsAllowed
-                        ? "When the watch's battery is low or full, and when you reach your goal."
-                        : "Notifications are off for Galaxios. Find iPhone and the camera need them too.")
+                        ? String(localized: "When the watch's battery is low or full, and when you reach your goal.")
+                        : String(localized: "Notifications are off for Galaxios. Find iPhone and the camera need them too."))
                 }
 
                 Section {
                     Stepper(value: $companion.maxHeartRate, in: 140...220) {
-                        LabeledContent("Maximum Heart Rate", value: "\(companion.maxHeartRate) BPM")
+                        LabeledContent("Maximum Heart Rate", value: String(localized: "\(companion.maxHeartRate) BPM"))
                     }
                 } header: {
                     Text("Heart Rate Zones")
@@ -123,7 +123,7 @@ struct ControlsView: View {
 
                 Section {
                     NavigationLink { WatchDetailsView() } label: {
-                        IconLabel("About \(link.watch?.name ?? "Your Watch")", symbol: "info", color: .blue)
+                        IconLabel("About \(link.watch?.name ?? String(localized: "Your Watch"))", symbol: "info", color: .blue)
                     }
                     ExportRow()
                 } footer: {
@@ -139,7 +139,7 @@ struct ControlsView: View {
         Binding(get: { companion.watchDoNotDisturb ?? false }, set: { companion.setDoNotDisturb($0) })
     }
 
-    private var controlsNote: String {
+    private var controlsNote: LocalizedStringResource {
         if link.link != .connected { return "Your watch isn't connected right now." }
         if !link.canTalk { return "Update Galaxios on your watch to use these." }
         if !companion.canSetDoNotDisturb {
@@ -151,9 +151,9 @@ struct ControlsView: View {
 
 /// A row with a symbol on a colored square, as in Settings.
 struct IconLabel: View {
-    let title: String, symbol: String, color: Color
+    let title: LocalizedStringResource, symbol: String, color: Color
 
-    init(_ title: String, symbol: String, color: Color) {
+    init(_ title: LocalizedStringResource, symbol: String, color: Color) {
         (self.title, self.symbol, self.color) = (title, symbol, color)
     }
 
@@ -181,7 +181,7 @@ private struct WeatherRow: View {
         }
     }
 
-    private var note: String? {
+    private var note: LocalizedStringResource? {
         switch weather.problem {
         case .notAllowed: "Allow location for Galaxios in Settings."
         case .noLocation: "Your location isn't known yet."
@@ -241,9 +241,10 @@ private struct FaithSection: View {
     }
 
     private var footer: String {
-        var text = "Off unless you turn them on. The verse, in Arabic and English, shows on your watch and in the Verse widget; it comes from AlQuran Cloud. "
-        text += "Prayer times are worked out on this iPhone, for the Prayer Times widget"
-        if !faith.settings.place.isEmpty { text += ", in \(faith.settings.place)" }
-        return text + "."
+        let verse = String(localized: "Off unless you turn them on. The verse, in Arabic and English, shows on your watch and in the Verse widget; it comes from AlQuran Cloud.")
+        let prayers = faith.settings.place.isEmpty
+            ? String(localized: "Prayer times are worked out on this iPhone, for the Prayer Times widget.")
+            : String(localized: "Prayer times are worked out on this iPhone, for the Prayer Times widget, in \(faith.settings.place).")
+        return "\(verse) \(prayers)"
     }
 }

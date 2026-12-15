@@ -28,7 +28,9 @@ struct MetricView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Picker("Period", selection: $period) {
                         // A night is one block: hours of one day say nothing about it
-                        ForEach(Period.allCases.filter { metric != .sleep || $0 != .day }) { Text($0.rawValue) }
+                        ForEach(Period.allCases.filter { metric != .sleep || $0 != .day }) {
+                            Text(String(localized: String.LocalizationValue($0.rawValue)))
+                        }
                     }
                     .pickerStyle(.segmented)
                     VStack(alignment: .leading, spacing: 0) {
@@ -58,7 +60,7 @@ struct MetricView: View {
         let recent = link.archive.weeklyAverage(metric, ago: 1), before = link.archive.weeklyAverage(metric, ago: 8)
         if let recent {
             Section {
-                LabeledContent(metric == .heartRate ? "Resting Rate, Last 7 Days" : "Last 7 Days", value: text(recent))
+                LabeledContent(metric == .heartRate ? String(localized: "Resting Rate, Last 7 Days") : String(localized: "Last 7 Days"), value: text(recent))
                 if let before {
                     LabeledContent("7 Days Before", value: text(before))
                     if before > 0 {
@@ -71,14 +73,14 @@ struct MetricView: View {
                 }
                 if metric == .steps {
                     let days = link.archive.daily(.steps, days: 7, ago: 1)
-                    LabeledContent("Goal Reached", value: "\(days.filter { $0.high >= Double(companion.stepGoal) }.count) of 7 days")
+                    LabeledContent("Goal Reached", value: String(localized: "\(days.filter { $0.high >= Double(companion.stepGoal) }.count) of 7 days"))
                 }
             } header: {
                 Text("Trends")
             } footer: {
                 Text(metric == .heartRate
-                    ? "An estimate from each day's lowest readings. It isn't medical advice."
-                    : "Daily averages, without today.")
+                    ? String(localized: "An estimate from each day's lowest readings. It isn't medical advice.")
+                    : String(localized: "Daily averages, without today."))
             }
         }
     }
@@ -104,8 +106,8 @@ struct MetricView: View {
     }
 
     private var summaryTitle: String {
-        if metric == .heartRate { return "RANGE" }
-        return period == .day ? "TOTAL" : "DAILY AVERAGE"
+        if metric == .heartRate { return String(localized: "RANGE") }
+        return period == .day ? String(localized: "TOTAL") : String(localized: "DAILY AVERAGE")
     }
 
     private func summary(_ values: [ChartValue], isOne: Bool = false) -> String {
@@ -226,13 +228,13 @@ struct WatchDetailsView: View {
         func size(_ megabytes: Int) -> String {
             (Int64(megabytes) * 1_048_576).formatted(.byteCount(style: .file))
         }
-        return "\(size(free)) of \(size(total))"
+        return String(localized: "\(size(free)) of \(size(total))")
     }
 
-    private func yesNo(_ value: Bool?) -> String? { value.map { $0 ? "Yes" : "No" } }
-    private func onOff(_ value: Bool?) -> String? { value.map { $0 ? "On" : "Off" } }
+    private func yesNo(_ value: Bool?) -> String? { value.map { $0 ? String(localized: "Yes") : String(localized: "No") } }
+    private func onOff(_ value: Bool?) -> String? { value.map { $0 ? String(localized: "On") : String(localized: "Off") } }
 
-    private func row(_ title: String, _ value: String?) -> some View {
-        LabeledContent(title, value: value ?? "--")
+    private func row(_ title: LocalizedStringResource, _ value: String?) -> some View {
+        LabeledContent(String(localized: title), value: value ?? "--")
     }
 }
