@@ -46,7 +46,7 @@ final class ShortcutRunner: NSObject, ObservableObject {
         return "Tap the notification on the iPhone to run “\(name)”."
     }
 
-    static func url(for name: String) -> URL? {
+    nonisolated static func url(for name: String) -> URL? {
         var components = URLComponents(string: "shortcuts://run-shortcut")
         components?.queryItems = [URLQueryItem(name: "name", value: name)]
         return components?.url
