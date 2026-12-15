@@ -232,7 +232,7 @@ class NotificationRenderer(
             group.members += notifId
             uidToGroup[uid] = group
         }
-        Log.d(TAG, "Showed notification uid=$uid: $title")
+        Log.d(TAG, "Showed notification uid=$uid")
     }
 
     private fun showChatMessage(
@@ -263,7 +263,7 @@ class NotificationRenderer(
         notificationManager.cancel(uidToNotifId(uid))
         postConversation(conversation, alert = true)
         group.members += conversation.notifId
-        Log.d(TAG, "Added uid=$uid to conversation ${conversation.key} (${conversation.messages.size} messages)")
+        Log.d(TAG, "Added uid=$uid to a conversation (${conversation.messages.size} messages)")
     }
 
     private fun postConversation(conversation: Conversation, alert: Boolean) {

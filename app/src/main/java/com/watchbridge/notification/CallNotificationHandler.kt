@@ -96,7 +96,7 @@ class CallNotificationHandler(
             )
 
         notificationManager.notify(INCOMING_CALL_NOTIF_ID, builder.build())
-        Log.i(TAG, "Showing incoming call from: $callerName")
+        Log.i(TAG, "Showing incoming call")
     }
 
     /**
@@ -106,7 +106,7 @@ class CallNotificationHandler(
      * the call isn't missed.
      */
     private fun handOverToWatchPhoneApp(event: AncsNotificationEvent, callerName: String) {
-        Log.i(TAG, "Incoming call from $callerName: leaving it to the watch's phone app")
+        Log.i(TAG, "Incoming call: leaving it to the watch's phone app")
         cancelWatchRingFallback()
         val fallback = Runnable {
             watchRingFallback = null
@@ -168,7 +168,7 @@ class CallNotificationHandler(
             )
 
         notificationManager.notify(ACTIVE_CALL_NOTIF_ID, builder.build())
-        Log.i(TAG, "Showing active call: $callerName")
+        Log.i(TAG, "Showing active call")
     }
 
     /**

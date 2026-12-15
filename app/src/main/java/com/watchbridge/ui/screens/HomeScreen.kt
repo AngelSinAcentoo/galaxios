@@ -37,6 +37,7 @@ import com.watchbridge.R
 import com.watchbridge.ams.AmsMediaManager
 import com.watchbridge.ble.BondManager
 import com.watchbridge.ble.ConnectionStateMachine.State
+import com.watchbridge.health.HealthRecorder
 import com.watchbridge.health.HealthStore
 import com.watchbridge.health.HealthSummary
 import com.watchbridge.phone.Agenda
@@ -143,7 +144,7 @@ fun HomeScreen(
             val verse by PhoneLink.verse.collectAsState()
             verse?.let { VerseCard(it) { onNavigateTo("verse") } }
         }
-        item { ActivityCard(health, goal, onNavigateToHealth) }
+        item { ActivityCard(health, goal, HealthRecorder.isEnabled(context), onNavigateToHealth) }
         item {
             Platter(
                 brush = Brush.linearGradient(listOf(Color(0xFF1F5C2E), Color(0xFF12351B))),
@@ -169,7 +170,7 @@ fun HomeScreen(
                         Column(Modifier.padding(start = 10.dp)) {
                             Text("Phone", style = MaterialTheme.typography.title3)
                             val last = calls.firstOrNull()
-                            Detail(if (last != null) last.name.ifBlank { last.number } else "Contacts and calls")
+                            Detail(if (last != null) callLabel(last.name, last.number) else "Contacts and calls")
                         }
                     }
                 }
@@ -196,11 +197,21 @@ fun HomeScreen(
                     }
                 }
             }
-            item {
+            // Without the iPhone app these are empty: one row says what it adds instead of two dead ones
+            val hasWeather = weather?.now(now) != null
+            if (hasWeather) item {
                 WeatherCard(weather, now) { context.startActivity(GlanceActivity.intent(context, calendar = false)) }
             }
-            item {
+            if (agenda != null) item {
                 AgendaCard(agenda, now) { context.startActivity(GlanceActivity.intent(context, calendar = true)) }
+            }
+            if (!hasWeather && agenda == null) item {
+                Platter(onClick = { context.startActivity(GlanceActivity.intent(context, calendar = false)) }) {
+                    Column {
+                        Text("Weather & Calendar", style = MaterialTheme.typography.title3)
+                        Detail("Turn on in the iPhone app")
+                    }
+                }
             }
         }
         item { MediaCard(media, onNavigateToMedia) }
@@ -269,12 +280,16 @@ private fun Detail(text: String) = Text(
 )
 
 @Composable
-private fun ActivityCard(health: HealthSummary, goal: Int, onClick: () -> Unit) = Platter(onClick = onClick) {
+private fun ActivityCard(health: HealthSummary, goal: Int, recording: Boolean, onClick: () -> Unit) = Platter(onClick = onClick) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Ring(health.steps.toFloat() / goal, SystemColors.Pink, Modifier.size(50.dp), 8.dp) {
+        Ring(if (recording) health.steps.toFloat() / goal else 0f, SystemColors.Pink, Modifier.size(50.dp), 8.dp) {
             Icon(painterResource(R.drawable.ic_steps), null, Modifier.size(16.dp), tint = SystemColors.Pink)
         }
-        Column(Modifier.padding(start = 12.dp)) {
+        // Off, a red 0 reads as a real count: say what turns it on, as the Activity tile does
+        if (!recording) Column(Modifier.padding(start = 12.dp)) {
+            Text("Activity", style = MaterialTheme.typography.title3)
+            Detail("Turn on in Health")
+        } else Column(Modifier.padding(start = 12.dp)) {
             Text("%,d".format(health.steps), style = NumberStyle.copy(fontSize = 21.sp), color = SystemColors.Pink)
             Detail("of %,d steps".format(goal))
             if (health.bpm != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -351,7 +366,7 @@ private fun MediaCard(media: AmsMediaManager.MediaState, onClick: () -> Unit) = 
                 media.title.ifEmpty { media.playerName.ifEmpty { "Now Playing" } },
                 style = MaterialTheme.typography.title3, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Detail(media.artist.ifEmpty { if (media.hasPlayer) media.playerName else "Not playing" })
+            Detail(mediaDetail(media.title, media.artist, media.playerName, media.isPlaying))
         }
     }
 }
@@ -372,4 +387,24 @@ private fun VerseCard(verse: com.watchbridge.phone.Verse, onClick: () -> Unit) {
             Detail(verse.reference)
         }
     }
+}
+
+/**
+ * A recent call's name, or its number spaced out when there is no name. Some phones copy the
+ * number into the name, so a name made of the number's digits counts as no name.
+ */
+internal fun callLabel(name: String, number: String, format: (String) -> String = ::formatNumber): String {
+    val digits = name.filter(Char::isDigit)
+    val isNumber = name.isBlank() || (digits.isNotEmpty() && digits == number.filter(Char::isDigit))
+    return if (isNumber) format(number.ifBlank { name }) else name
+}
+
+private fun formatNumber(number: String): String =
+    android.telephony.PhoneNumberUtils.formatNumber(number, java.util.Locale.getDefault().country) ?: number
+
+/** Under the track: who plays it while it plays; otherwise that nothing is playing. */
+internal fun mediaDetail(title: String, artist: String, playerName: String, isPlaying: Boolean): String = when {
+    title.isEmpty() -> "Not playing"
+    !isPlaying -> "Paused"
+    else -> artist.ifEmpty { playerName }
 }
