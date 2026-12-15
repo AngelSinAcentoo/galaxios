@@ -654,6 +654,16 @@
         }
       }
     },
+    "Battery saver on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahorro de batería activado"
+          }
+        }
+      }
+    },
     "Biggest Climb": {
       "extractionState": "manual",
       "localizations": {
@@ -982,6 +992,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Eliminar este entrenamiento?"
+          }
+        }
+      }
+    },
+    "Disconnected %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectado %@"
           }
         }
       }
@@ -1923,6 +1943,16 @@
         }
       }
     },
+    "Not on your wrist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está en tu muñeca"
+          }
+        }
+      }
+    },
     "Notifications are off for Galaxios. Find iPhone and the camera need them too.": {
       "localizations": {
         "es": {
@@ -2086,6 +2116,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Galaxios en tu reloj y enlázalo con este iPhone. El reloj aparecerá aquí automáticamente."
+          }
+        }
+      }
+    },
+    "Open Galaxios to connect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Galaxios para conectar"
           }
         }
       }
@@ -2327,6 +2367,16 @@
         }
       }
     },
+    "Recording health": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrando salud"
+          }
+        }
+      }
+    },
     "Records": {
       "localizations": {
         "es": {
@@ -2507,6 +2557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Consulta cuánta batería le queda a tu Galaxy Watch."
+          }
+        }
+      }
+    },
+    "Seen %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visto %@"
           }
         }
       }

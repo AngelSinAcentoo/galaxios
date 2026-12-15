@@ -22,5 +22,5 @@ Formato de cada caso:
 - Síntoma: el interruptor de la app podía mostrar el valor pedido aunque el reloj no hubiera aplicado el cambio.
 - Causa: `Companion.setDoNotDisturb` cambiaba el valor al encolar el mensaje en `WatchLink.send`. El reloj puede rechazarlo por falta de permiso.
 - Regla: mostrar el valor de `state.dnd`. El control de iOS exige un reporte posterior al envío con permiso y valor coincidente. Si falta el estado, no asumir que está desactivado.
-- Prueba: `ios/Tests/WatchControlTests.swift`, `testConfirmationRequiresANewMatchingReportWithPermission` y `testMissingDisconnectedOrStaleWatchIsNotOff`.
+- Prueba: `ios/Tests/WatchControlTests.swift`, `testConfirmationRequiresANewMatchingReportWithPermission` y `testMissingOrDisconnectedWatchIsNotOff`.
 - Evidencia: solo escrito.

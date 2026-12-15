@@ -32,7 +32,12 @@ final class WatchLink: NSObject, ObservableObject {
 
     private var joiner = Framing.Joiner()
     /// Pieces waiting for their turn. A fast one is gone once sent; the others are confirmed.
-    private var outbox: [(piece: Data, isFast: Bool)] = []
+    private var outbox: [(piece: Data, isFast: Bool, tag: UUID?)] = []
+    /// How many pieces each tagged message was split into.
+    private var tagged: [UUID: Int] = [:]
+    private var lastDropReload: Date?
+    /// The widget was told about the current drop, so it must hear when it ends.
+    private var reloadedForDrop = false
     private var isWriting = false
 
     private var central: CBCentralManager?
@@ -62,6 +67,8 @@ final class WatchLink: NSObject, ObservableObject {
         archive = HealthArchive(file: HealthArchive.defaultFile)
         super.init()
         watch = WatchSnapshot.load()
+        // Not connected yet: if the app was ended while connected, the snapshot still says so
+        markDisconnected()
         details = UserDefaults.standard.data(forKey: Self.detailsKey)
             .flatMap { try? JSONDecoder().decode(WatchDetails.self, from: $0) }
         central = CBCentralManager(
@@ -124,13 +131,24 @@ final class WatchLink: NSObject, ObservableObject {
         snapshot.disconnectedAt = .now
         watch = snapshot
         snapshot.save()
-        WidgetCenter.shared.reloadTimelines(ofKind: WatchSnapshot.widgetKind)
+        // Widget reloads are budgeted (40-70 a day): a flapping link reloads at most every 30 minutes
+        if lastDropReload.map({ Date.now.timeIntervalSince($0) > 30 * 60 }) ?? true {
+            lastDropReload = .now
+            reloadedForDrop = true
+            WidgetCenter.shared.reloadTimelines(ofKind: WatchSnapshot.widgetKind)
+        }
+        reloadDNDControl()
+    }
+
+    private func reloadDNDControl() {
+        if #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: WatchDND.controlKind) }
     }
 
     private func forgetLink() {
         characteristics = [:]
         canTalk = false
         outbox = []
+        tagged = [:]
         isWriting = false
         joiner = Framing.Joiner()
         endTransfer()
@@ -139,11 +157,23 @@ final class WatchLink: NSObject, ObservableObject {
     // MARK: Messages
 
     @discardableResult
-    func send(_ message: Data, fast: Bool = false) -> Bool {
+    func send(_ message: Data, fast: Bool = false, tag: UUID? = nil) -> Bool {
         guard canTalk, let peripheral else { return false }
         let size = peripheral.maximumWriteValueLength(for: .withoutResponse)
-        outbox += Framing.split(message, packetSize: size).map { ($0, fast) }
+        let pieces = Framing.split(message, packetSize: size)
+        outbox += pieces.map { ($0, fast, tag) }
+        if let tag { tagged[tag] = pieces.count }
         sendWaiting()
+        return true
+    }
+
+    /// Takes back a tagged message that hasn't started going out, so a command its caller gave up on
+    /// can't apply later. False once any piece is on its way.
+    @discardableResult
+    func withdraw(_ tag: UUID) -> Bool {
+        defer { tagged[tag] = nil }
+        guard let count = tagged[tag], outbox.filter({ $0.tag == tag }).count == count else { return false }
+        outbox.removeAll { $0.tag == tag }
         return true
     }
 
@@ -175,13 +205,16 @@ final class WatchLink: NSObject, ObservableObject {
         snapshot.isRecording = new.isRecording
         snapshot.updatedAt = .now
         snapshot.disconnectedAt = nil
+        let wasDisconnected = watch?.disconnectedAt != nil
         // iOS limits how often a widget may reload: only for something it shows
         let changed = watch?.battery != snapshot.battery || watch?.isCharging != snapshot.isCharging
-            || watch?.isStale(at: .now) != false || watch?.disconnectedAt != nil
+            || watch?.isStale(at: .now) != false || reloadedForDrop
+        reloadedForDrop = false
         onChange?(watch, snapshot)
         watch = snapshot
         snapshot.save()
         if changed { WidgetCenter.shared.reloadTimelines(ofKind: WatchSnapshot.widgetKind) }
+        if wasDisconnected { reloadDNDControl() }
         requestRecords()
         onStatus?()
     }
@@ -340,7 +373,7 @@ extension WatchLink: @preconcurrency CBPeripheralDelegate {
         guard characteristic.uuid == SyncProtocol.toWatch else { return }
         isWriting = false
         // The rest of a broken message would be of no use
-        if error != nil { outbox = [] }
+        if error != nil { outbox = []; tagged = [:] }
         sendWaiting()
     }
 

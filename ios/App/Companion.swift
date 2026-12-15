@@ -328,8 +328,12 @@ final class Companion: ObservableObject {
         guard reportedDND.allowed else { throw WatchDND.Failure.denied }
         try Task.checkCancellation()
         let sentAt = Date.now
-        guard link.send(Message.json("dnd", ["on": on])) else { throw WatchNotNear() }
-        for _ in 0..<20 {
+        let tag = UUID()
+        guard link.send(Message.json("dnd", ["on": on]), tag: tag) else { throw WatchNotNear() }
+        // Sin confirmación, una orden que sigue en la cola se retira: así no se aplica después del error
+        defer { link.withdraw(tag) }
+        // 5 s: al abrir en frío la app, el mensaje puede ir detrás del clima, la agenda y los mapas
+        for _ in 0..<50 {
             try await Task.sleep(for: .milliseconds(100))
             guard link.canTalk else { throw WatchNotNear() }
             if try self.reportedDND?.confirms(on, after: sentAt) == true { return }

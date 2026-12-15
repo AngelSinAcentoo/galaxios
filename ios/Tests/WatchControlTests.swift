@@ -54,13 +54,14 @@ final class WatchControlTests: XCTestCase {
         XCTAssertNil(WatchDND.decode(Message.json("state", ["dnd": 1, "dndAllowed": true]), at: now))
     }
 
-    func testMissingDisconnectedOrStaleWatchIsNotOff() throws {
+    func testMissingOrDisconnectedWatchIsNotOff() throws {
         let off = WatchDND(isOn: false, allowed: true, receivedAt: now)
         var watch = WatchSnapshot(updatedAt: now)
         XCTAssertFalse(try WatchDND.current(off, watch: watch, at: now).isOn)
         XCTAssertThrowsError(try WatchDND.current(nil, watch: watch, at: now))
         XCTAssertThrowsError(try WatchDND.current(off, watch: nil, at: now))
-        XCTAssertThrowsError(try WatchDND.current(off, watch: watch, at: now.addingTimeInterval(7200)))
+        // Still linked but quiet for hours (charging, not recording): the report still counts
+        XCTAssertFalse(try WatchDND.current(off, watch: watch, at: now.addingTimeInterval(7200)).isOn)
         watch.disconnectedAt = now
         XCTAssertThrowsError(try WatchDND.current(off, watch: watch, at: now))
     }

@@ -29,7 +29,9 @@ struct WatchDND: Codable {
     }
 
     static func current(_ report: Self?, watch: WatchSnapshot?, at now: Date) throws -> Self {
-        guard let watch, watch.disconnectedAt == nil, !watch.isStale(at: now) else { throw WatchNotNear() }
+        // Near means linked: the app marks every drop and every start. Not the snapshot's age, since
+        // a watch that is charging and not recording sends no status for hours while still linked.
+        guard let watch, watch.disconnectedAt == nil else { throw WatchNotNear() }
         guard let report else { throw Failure.unconfirmed }
         guard report.allowed else { throw Failure.denied }
         return report
