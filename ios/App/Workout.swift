@@ -165,14 +165,14 @@ struct Workout: Equatable, Identifiable {
 extension Workout {
     /// "Morning Run", like the name Strava would give it.
     var defaultName: String {
-        let part = switch Calendar.current.component(.hour, from: startDate) {
-        case 4..<11: "Morning"
-        case 11..<14: "Lunch"
-        case 14..<18: "Afternoon"
-        case 18..<22: "Evening"
-        default: "Night"
+        let sportName = String(localized: String.LocalizationValue(sport.noun))
+        return switch Calendar.current.component(.hour, from: startDate) {
+        case 4..<11: String(localized: "Morning \(sportName)")
+        case 11..<14: String(localized: "Lunch \(sportName)")
+        case 14..<18: String(localized: "Afternoon \(sportName)")
+        case 18..<22: String(localized: "Evening \(sportName)")
+        default: String(localized: "Night \(sportName)")
         }
-        return "\(part) \(sport.noun)"
     }
 
     var heartRates: [Int] { points.map(\.heartRate).filter { $0 > 0 } }
@@ -296,7 +296,7 @@ extension Workout {
 }
 
 enum HeartZone {
-    static let names = ["Warm Up", "Easy", "Aerobic", "Threshold", "Maximum"]
+    static let names: [LocalizedStringResource] = ["Warm Up", "Easy", "Aerobic", "Threshold", "Maximum"]
     static let colors: [Color] = [.blue, .teal, .green, .orange, .red]
     private static let limits = [0.6, 0.7, 0.8, 0.9]
 
@@ -307,9 +307,9 @@ enum HeartZone {
     static func range(_ index: Int, max: Int) -> String {
         func limit(_ i: Int) -> Int { Int((Double(max) * limits[i]).rounded(.up)) }
         switch index {
-        case 0: return "under \(limit(0)) BPM"
-        case 4: return "\(limit(3)) BPM and up"
-        default: return "\(limit(index - 1))–\(limit(index) - 1) BPM"
+        case 0: return String(localized: "under \(limit(0)) BPM")
+        case 4: return String(localized: "\(limit(3)) BPM and up")
+        default: return String(localized: "\(limit(index - 1))–\(limit(index) - 1) BPM")
         }
     }
 }

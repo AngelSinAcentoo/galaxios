@@ -46,18 +46,18 @@ enum PrayerMethod: String, Codable, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .muslimWorldLeague: "Muslim World League"
-        case .ummAlQura: "Umm al-Qura, Makkah"
-        case .dubai: "UAE"
-        case .qatar: "Qatar"
-        case .kuwait: "Kuwait"
-        case .egyptian: "Egypt"
-        case .karachi: "Karachi"
-        case .turkey: "Türkiye (Diyanet)"
-        case .singapore: "Singapore, Malaysia, Indonesia"
-        case .tehran: "Tehran"
-        case .northAmerica: "North America (ISNA)"
-        case .moonsightingCommittee: "Moonsighting Committee"
+        case .muslimWorldLeague: String(localized: "Muslim World League")
+        case .ummAlQura: String(localized: "Umm al-Qura, Makkah")
+        case .dubai: String(localized: "UAE")
+        case .qatar: String(localized: "Qatar")
+        case .kuwait: String(localized: "Kuwait")
+        case .egyptian: String(localized: "Egypt")
+        case .karachi: String(localized: "Karachi")
+        case .turkey: String(localized: "Türkiye (Diyanet)")
+        case .singapore: String(localized: "Singapore, Malaysia, Indonesia")
+        case .tehran: String(localized: "Tehran")
+        case .northAmerica: String(localized: "North America (ISNA)")
+        case .moonsightingCommittee: String(localized: "Moonsighting Committee")
         }
     }
 
@@ -105,7 +105,7 @@ struct PrayerDay {
         var title: String {
             switch self {
             case .fajr: "Fajr"
-            case .sunrise: "Sunrise"
+            case .sunrise: String(localized: "Sunrise")
             case .dhuhr: "Dhuhr"
             case .asr: "Asr"
             case .maghrib: "Maghrib"

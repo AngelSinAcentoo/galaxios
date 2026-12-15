@@ -44,13 +44,13 @@ struct StepsWidgetView: View {
             .gaugeStyle(.accessoryCircular)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Label("\(entry.steps.formatted()) steps", systemImage: "figure.walk").font(.headline).lineLimit(1)
+                Label("\(entry.steps) steps", systemImage: "figure.walk").font(.headline).lineLimit(1)
                 Gauge(value: progress) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
                 Text("of \(entry.goal.formatted())").font(.caption)
             }
             .widgetAccentable()
         case .accessoryInline:
-            Label("\(entry.steps.formatted()) steps", systemImage: "figure.walk")
+            Label("\(entry.steps) steps", systemImage: "figure.walk")
         default:
             SmallStepsView(steps: entry.steps, goal: entry.goal)
         }

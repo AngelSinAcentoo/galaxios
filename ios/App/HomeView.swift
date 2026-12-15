@@ -79,7 +79,7 @@ private struct WatchCard: View {
         .buttonStyle(.plain)
     }
 
-    private var caption: String {
+    private var caption: LocalizedStringResource {
         guard let watch = link.watch else { return link.link.text }
         guard link.link == .connected else {
             return "Last seen \(watch.updatedAt.formatted(.relative(presentation: .named)))"
@@ -95,7 +95,7 @@ private struct WatchCard: View {
 }
 
 extension WatchLink.Link {
-    var text: String {
+    var text: LocalizedStringResource {
         switch self {
         case .bluetoothOff: "Bluetooth is off"
         case .notAllowed: "Bluetooth isn't allowed"
@@ -123,7 +123,7 @@ private struct ConnectCard: View {
         .card()
     }
 
-    private var title: String {
+    private var title: LocalizedStringResource {
         switch link.link {
         case .bluetoothOff: "Turn On Bluetooth"
         case .notAllowed: "Allow Bluetooth"
@@ -131,7 +131,7 @@ private struct ConnectCard: View {
         }
     }
 
-    private var message: String {
+    private var message: LocalizedStringResource {
         switch link.link {
         case .bluetoothOff: "Galaxios uses Bluetooth to reach your watch."
         case .notAllowed: "Galaxios needs Bluetooth to read your watch's battery and health data."
@@ -204,11 +204,11 @@ private struct MetricCard: View {
     }
 
     private var caption: String {
-        guard let latest = link.archive.latest(metric) else { return "No data yet" }
+        guard let latest = link.archive.latest(metric) else { return String(localized: "No data yet") }
         return switch metric {
         case .heartRate: latest.startDate.formatted(.relative(presentation: .named))
-        case .sleep: "Last night"
-        default: "Today"
+        case .sleep: String(localized: "Last night")
+        default: String(localized: "Today")
         }
     }
 }
@@ -219,8 +219,8 @@ private struct RestingCard: View {
     var body: some View {
         let rate = link.archive.restingHeartRate(days: 7)
         ValueCard(
-            title: "Resting Rate", symbol: "heart", color: .pink, value: rate.map(Metric.heartRate.text),
-            unit: "BPM", caption: rate == nil ? "Needs a day of data" : "Estimate, 7 days"
+            title: String(localized: "Resting Rate"), symbol: "heart", color: .pink, value: rate.map(Metric.heartRate.text),
+            unit: Metric.heartRate.unit, caption: rate == nil ? String(localized: "Needs a day of data") : String(localized: "Estimate, 7 days")
         )
     }
 }
@@ -298,9 +298,9 @@ private struct HealthCard: View {
 
     private var message: String {
         switch health.state {
-        case .off: "Save your watch's data to Health"
-        case .on: "Saving steps, heart rate and sleep"
-        case .unavailable: "This install of Galaxios can't use Health. Your data stays in this app."
+        case .off: String(localized: "Save your watch's data to Health")
+        case .on: String(localized: "Saving steps, heart rate and sleep")
+        case .unavailable: String(localized: "This install of Galaxios can't use Health. Your data stays in this app.")
         case .failed(let reason): reason
         }
     }
@@ -319,10 +319,10 @@ private struct ShareCard: View {
             HStack(spacing: 10) {
                 Button {
                     guard let text = UIPasteboard.general.string, !text.isEmpty else {
-                        status = "The clipboard is empty."
+                        status = String(localized: "The clipboard is empty.")
                         return
                     }
-                    report { try Sharing.send(text: text) } done: { "Copied to the watch's clipboard." }
+                    report { try Sharing.send(text: text) } done: { String(localized: "Copied to the watch's clipboard.") }
                 } label: {
                     Label("Clipboard", systemImage: "doc.on.clipboard").frame(maxWidth: .infinity)
                 }
@@ -337,7 +337,7 @@ private struct ShareCard: View {
             }
             .buttonStyle(.bordered)
             .disabled(link.link != .connected)
-            Text(status ?? "Text you copy on the watch comes to this iPhone's clipboard. Send a Wear OS app or watch face as a file, and the watch offers to install it.")
+            Text(status ?? String(localized: "Text you copy on the watch comes to this iPhone's clipboard. Send a Wear OS app or watch face as a file, and the watch offers to install it."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -347,26 +347,26 @@ private struct ShareCard: View {
             let opened = url.startAccessingSecurityScopedResource()
             defer { if opened { url.stopAccessingSecurityScopedResource() } }
             guard let data = try? Data(contentsOf: url) else {
-                status = "Couldn't open that file."
+                status = String(localized: "Couldn't open that file.")
                 return
             }
             let isApp = url.pathExtension.lowercased() == "apk"
-            status = "Sending…"
+            status = String(localized: "Sending…")
             report { try Sharing.send(file: data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension)) } done: {
-                isApp ? "On its way. The watch asks before it installs it." : "On its way. It's in the watch's Downloads, Music or Gallery."
+                isApp ? String(localized: "On its way. The watch asks before it installs it.") : String(localized: "On its way. It's in the watch's Downloads, Music or Gallery.")
             }
         }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
-            status = "Sending…"
+            status = String(localized: "Sending…")
             Task {
                 guard let data = try? await item.loadTransferable(type: Data.self) else {
-                    status = "Couldn't open that photo."
+                    status = String(localized: "Couldn't open that photo.")
                     return
                 }
                 report { try Sharing.send(file: data, name: "Photo.jpg", type: .image) } done: {
-                    "On its way. It shows up in the watch's Gallery."
+                    String(localized: "On its way. It shows up in the watch's Gallery.")
                 }
             }
         }

@@ -99,7 +99,7 @@ enum Sharing {
                     PHAssetCreationRequest.forAsset().addResource(with: isVideo ? .video : .photo, data: file.data, options: nil)
                 }
             }
-            Alerts.show(Alerts.shared, title: isVideo ? "Video from Watch" : "Photo from Watch", text: "Saved to Photos.")
+            Alerts.show(Alerts.shared, title: isVideo ? "Video from Watch" : "Photo from Watch", text: String(localized: "Saved to Photos."))
         } else {
             saveToFiles(file.name, file.data)
         }
@@ -117,7 +117,7 @@ enum Sharing {
             number += 1
         }
         try? data.write(to: url)
-        Alerts.show(Alerts.shared, title: "File from Watch", text: "\(url.lastPathComponent) is in Files > On My iPhone > Galaxios.")
+        Alerts.show(Alerts.shared, title: "File from Watch", text: String(localized: "\(url.lastPathComponent) is in Files > On My iPhone > Galaxios."))
     }
 }
 

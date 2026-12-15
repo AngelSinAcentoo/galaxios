@@ -217,7 +217,7 @@ struct RemoteCameraView: View {
             }
             Color.white.opacity(isFlashing ? 0.8 : 0).ignoresSafeArea()
             VStack {
-                Text(camera.isRecording ? "Recording" : "Use your watch to take a photo or video")
+                Text(camera.isRecording ? String(localized: "Recording") : String(localized: "Use your watch to take a photo or video"))
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
