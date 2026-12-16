@@ -3,7 +3,7 @@ import SwiftUI
 /// The watch's apps, as the watch sends them.
 @MainActor
 final class WatchApps: ObservableObject {
-    struct App: Identifiable, Equatable {
+    struct Item: Identifiable, Equatable {
         let id: String
         let name: String
         let version: String?
@@ -11,7 +11,7 @@ final class WatchApps: ObservableObject {
         let isSystem: Bool
     }
 
-    @Published private(set) var apps: [App] = []
+    @Published private(set) var apps: [Item] = []
     @Published private(set) var icons: [String: UIImage] = [:]
     @Published private(set) var total: Int64?
     @Published private(set) var free: Int64?
@@ -21,7 +21,7 @@ final class WatchApps: ObservableObject {
         isLoading = false
         apps = (json["apps"] as? [[String: Any]] ?? []).compactMap { app in
             guard let id = app["p"] as? String, let name = app["n"] as? String else { return nil }
-            return App(
+            return Item(
                 id: id, name: name, version: app["v"] as? String, bytes: (app["b"] as? NSNumber)?.int64Value,
                 isSystem: app["sys"] as? Bool ?? false
             )
@@ -47,9 +47,9 @@ struct WatchAppsView: View {
     @EnvironmentObject private var link: WatchLink
     @ObservedObject var apps: WatchApps
     @State private var showsSystem = false
-    @State private var removing: WatchApps.App?
+    @State private var removing: WatchApps.Item?
 
-    private var shown: [WatchApps.App] { apps.apps.filter { showsSystem || !$0.isSystem } }
+    private var shown: [WatchApps.Item] { apps.apps.filter { showsSystem || !$0.isSystem } }
 
     var body: some View {
         List {
@@ -110,7 +110,7 @@ struct WatchAppsView: View {
         }
     }
 
-    private func row(_ app: WatchApps.App) -> some View {
+    private func row(_ app: WatchApps.Item) -> some View {
         HStack(spacing: 12) {
             Group {
                 if let icon = apps.icons[app.id] {
