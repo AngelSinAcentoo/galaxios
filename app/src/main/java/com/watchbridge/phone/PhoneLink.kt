@@ -434,6 +434,23 @@ object PhoneLink {
             "uninstall" -> send("done") { put("what", "uninstall"); put("ok", WatchApps.uninstall(app, json.getString("p"))) }
             "alarm" -> send("done") { put("what", "alarm"); put("ok", WatchAlarms.set(app, json)) }
             "alarms" -> send("done") { put("what", "alarms"); put("ok", WatchAlarms.show(app)) }
+            "music" -> {
+                val list = json.optJSONArray("files") ?: return
+                val files = (0 until list.length()).map { list.getJSONObject(it) }
+                    .map { WatchMusic.File(it.getString("url"), it.getString("name"), it.optLong("size")) }
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val result = runCatching {
+                        WatchMusic.fetch(app, files) { i, n, name, fraction ->
+                            send("musicProgress") { put("i", i); put("n", n); put("name", name); put("f", fraction) }
+                        }
+                    }
+                    send("musicDone") {
+                        put("ok", result.isSuccess)
+                        result.getOrNull()?.let { put("count", it) }
+                        result.exceptionOrNull()?.let { put("error", it.message ?: "The watch couldn't get the songs.") }
+                    }
+                }
+            }
             "restore" -> {
                 Backup.markAsked(app)
                 json.optJSONObject("prefs")?.let { saved ->

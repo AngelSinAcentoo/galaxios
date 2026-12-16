@@ -110,6 +110,22 @@ struct LatestReadingIntent: AppIntent {
     }
 }
 
+struct SetWatchAlarmIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Watch Alarm"
+    static let description = IntentDescription("Adds an alarm to the Alarm app on your Galaxy Watch.")
+    static var parameterSummary: some ParameterSummary { Summary("Set an alarm on the watch for \(\.$time)") }
+
+    @Parameter(title: "Time") var time: Date
+    @Parameter(title: "Label", default: "") var label: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+        guard WatchActions.setAlarm?(parts.hour ?? 7, parts.minute ?? 0, label) == true else { throw WatchNotNear() }
+        return .result(dialog: "Alarm set on your watch for \(time.formatted(date: .omitted, time: .shortened)).")
+    }
+}
+
 struct WatchShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

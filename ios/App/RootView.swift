@@ -70,6 +70,15 @@ struct ControlsView: View {
                     NavigationLink { WatchDisplayView() } label: {
                         IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
                     }
+                    NavigationLink { WatchAlarmsView() } label: {
+                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: .orange)
+                    }
+                    NavigationLink { WatchAppsView(apps: companion.watchApps) } label: {
+                        IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: .gray)
+                    }
+                    NavigationLink { MusicToWatchView(music: companion.music) } label: {
+                        IconLabel("Music to Watch", symbol: "music.note", color: .red)
+                    }
                 } footer: { Text(controlsNote) }
                 .disabled(!link.canTalk)
 

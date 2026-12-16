@@ -30,6 +30,10 @@ final class Companion: ObservableObject {
     /// Galaxios Health is on the watch.
     @Published private(set) var hasHealthApp = false
     @Published private(set) var night: NightSettings?
+    /// The watch's next alarm, from any app.
+    @Published private(set) var nextWatchAlarm: Date?
+    let watchApps = WatchApps()
+    let music = MusicToWatch()
     @Published var showsCamera = false
     @Published var maxHeartRate = UserDefaults.standard.object(forKey: "maxHeartRate") as? Int ?? 190 {
         didSet {
@@ -103,6 +107,9 @@ final class Companion: ObservableObject {
             .sink { [weak self] _ in self?.tellBattery() }.store(in: &subscriptions)
         WatchActions.findWatch = { [weak self] on in await self?.findWatchWhenNear(on) ?? false }
         WatchActions.setDoNotDisturb = { [weak self] on in self?.setDoNotDisturb(on) }
+        WatchActions.setAlarm = { [weak self] hour, minute, label in
+            self?.link.send(Message.json("alarm", ["h": hour, "m": minute, "label": label])) ?? false
+        }
         WatchActions.measure = { [weak self] kind, minutes in
             WatchReading.Kind(rawValue: kind).map { self?.measure($0, minutes: minutes) ?? false } ?? false
         }
@@ -228,6 +235,14 @@ final class Companion: ObservableObject {
                     link.send(Message.json("gotReading", ["id": reading.id]))
                 }
             }
+        case "apps":
+            watchApps.received(json)
+        case "appIcons":
+            watchApps.receivedIcons(json)
+        case "musicProgress":
+            music.progress(json)
+        case "musicDone":
+            music.done(json)
         case "measuring":
             if json["ok"] as? Bool != true {
                 readings.asked = nil
@@ -245,6 +260,7 @@ final class Companion: ObservableObject {
             if let values = json["disp"] as? [String: Any] { watchDisplay = WatchDisplay(values) }
             hasHealthApp = json["healthApp"] as? Bool ?? hasHealthApp
             night = NightSettings(json["night"] as? [String: Any]) ?? night
+            nextWatchAlarm = (json["alarm"] as? Double).map { Date(timeIntervalSince1970: $0) }
         case "cam":
             handleCamera(json["do"] as? String)
         default:

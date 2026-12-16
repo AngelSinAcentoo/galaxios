@@ -9,6 +9,8 @@ enum WatchActions {
     static var setDoNotDisturb: ((Bool) -> Void)?
     /// A measurement kind and, for breathing, minutes. False when the watch isn't connected.
     static var measure: ((String, Int) -> Bool)?
+    /// Hour, minute, label. False when the watch isn't connected.
+    static var setAlarm: ((Int, Int, String) -> Bool)?
 }
 
 struct WatchNotNear: Error, CustomLocalizedStringResourceConvertible {
