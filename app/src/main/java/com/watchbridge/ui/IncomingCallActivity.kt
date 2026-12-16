@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.watchbridge.notification.CallNotificationHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -31,17 +35,23 @@ import com.watchbridge.ui.theme.WatchBridgeTheme
 class IncomingCallActivity : ComponentActivity() {
 
     private var callUid: Int = -1
-    private var callerName: String = "Unknown Caller"
+    private var callerName by mutableStateOf("Unknown Caller")
 
+    /** Listens for as long as the screen exists: a call can end while the watch's screen is off. */
     private val callDismissedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            finish()
+            if (intent.getStringExtra(CallNotificationHandler.EXTRA_KIND) != CallNotificationHandler.KIND_ACTIVE) finish()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readExtras(intent)
+        registerReceiver(
+            callDismissedReceiver,
+            IntentFilter(CallNotificationHandler.ACTION_CALL_DISMISSED),
+            RECEIVER_NOT_EXPORTED
+        )
         setContent {
             WatchBridgeTheme {
                 IncomingCallScreen(
@@ -62,18 +72,9 @@ class IncomingCallActivity : ComponentActivity() {
         readExtras(intent)
     }
 
-    override fun onResume() {
-        super.onResume()
-        registerReceiver(
-            callDismissedReceiver,
-            IntentFilter("com.watchbridge.CALL_DISMISSED"),
-            RECEIVER_NOT_EXPORTED
-        )
-    }
-
-    override fun onPause() {
-        super.onPause()
+    override fun onDestroy() {
         unregisterReceiver(callDismissedReceiver)
+        super.onDestroy()
     }
 
     private fun readExtras(intent: Intent) {

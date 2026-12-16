@@ -35,12 +35,21 @@ class CallNotificationHandler(
         /** How long the watch's own phone app gets to start ringing before the fallback. */
         private const val WATCH_RING_WAIT_MS = 3000L
         private const val ACTIVE_CALL_NOTIF_ID = 901
+        const val ACTION_CALL_DISMISSED = "com.watchbridge.CALL_DISMISSED"
+        /** Which screen the end is for: [KIND_INCOMING] or [KIND_ACTIVE]. */
+        const val EXTRA_KIND = "kind"
+        const val KIND_INCOMING = "incoming"
+        const val KIND_ACTIVE = "active"
+        const val EXTRA_STARTED_AT = "started_at"
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Pending "the watch's phone app never rang" fallback for the current call. */
     private var watchRingFallback: Runnable? = null
+
+    /** When the call on screen was answered; 0 when there is none. */
+    private var activeSince = 0L
 
     private val notificationManager =
         context.getSystemService(NotificationManager::class.java)
@@ -138,6 +147,9 @@ class CallNotificationHandler(
         notificationRenderer.wakeScreen()
 
         val callerName = attrs?.title ?: "Active Call"
+        // The same call updated keeps its start; any other call starts at zero
+        val showing = notificationManager.activeNotifications.any { it.id == ACTIVE_CALL_NOTIF_ID }
+        if (!showing || activeSince == 0L) activeSince = System.currentTimeMillis()
 
         val caller = Person.Builder()
             .setName(callerName)
@@ -152,11 +164,14 @@ class CallNotificationHandler(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 putExtra("call_uid", event.notificationUid.toInt())
                 putExtra("caller_name", callerName)
+                putExtra(EXTRA_STARTED_AT, activeSince)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val builder = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_ACTIVE_CALL)
+            .setWhen(activeSince)
+            .setShowWhen(true)
             .setSmallIcon(R.drawable.ic_notif_call)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
@@ -178,7 +193,7 @@ class CallNotificationHandler(
         cancelWatchRingFallback()
         notificationManager.cancel(INCOMING_CALL_NOTIF_ID)
         context.sendBroadcast(
-            Intent("com.watchbridge.CALL_DISMISSED").setPackage(context.packageName)
+            Intent(ACTION_CALL_DISMISSED).setPackage(context.packageName).putExtra(EXTRA_KIND, KIND_INCOMING)
         )
     }
 
@@ -187,8 +202,9 @@ class CallNotificationHandler(
      */
     fun cancelActiveCall() {
         notificationManager.cancel(ACTIVE_CALL_NOTIF_ID)
+        activeSince = 0L
         context.sendBroadcast(
-            Intent("com.watchbridge.CALL_DISMISSED").setPackage(context.packageName)
+            Intent(ACTION_CALL_DISMISSED).setPackage(context.packageName).putExtra(EXTRA_KIND, KIND_ACTIVE)
         )
     }
 
