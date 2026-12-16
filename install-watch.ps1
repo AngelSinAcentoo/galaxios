@@ -107,6 +107,14 @@ foreach ($name in 'READ_CONTACTS', 'WRITE_CONTACTS', 'READ_CALENDAR', 'WRITE_CAL
     & $Adb -s $watch shell "pm grant $Package android.permission.$name 2>/dev/null"
 }
 
+# Galaxios Health, where it was built with Samsung's SDK (health/README.md)
+$health = Join-Path $PSScriptRoot 'health\build\outputs\apk\release\health-release.apk'
+if (Test-Path $health) {
+    Write-Host 'Installing Galaxios Health.'
+    & $Adb -s $watch install -r $health
+    & $Adb -s $watch shell "pm grant com.watchbridge.health android.permission.BODY_SENSORS 2>/dev/null"
+}
+
 & $Adb -s $watch shell am start -n "$Package/.MainActivity" | Out-Null
 Write-Host "`nInstalled. Galaxios is open on the watch: continue with step 3 in SETUP.md." -ForegroundColor Green
 Write-Host 'When you are done, turn Wireless debugging off on the watch to save battery.'

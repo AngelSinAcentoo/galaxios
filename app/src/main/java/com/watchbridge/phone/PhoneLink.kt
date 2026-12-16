@@ -42,6 +42,8 @@ object PhoneLink {
     private const val KEY_AGENDA = "agenda"
     private const val KEY_VERSE = "verse"
     private const val KEY_SHORTCUTS = "shortcuts"
+    private const val KEY_PROFILE = "profile"
+    private const val KEY_READINGS = "pending_readings"
     private const val KEY_MAX_HEART_RATE = "max_heart_rate"
     private const val DEFAULT_MAX_HEART_RATE = 190
     private const val KEY_UNITS = "units"
@@ -108,6 +110,18 @@ object PhoneLink {
     /** The iPhone's shortcuts chosen in its app, to run from the watch. */
     val shortcuts: StateFlow<List<String>> = _shortcuts.asStateFlow()
 
+    /** Height, weight, sex and age from the iPhone's Health, for body composition. */
+    data class Profile(val height: Float, val weight: Float, val male: Boolean, val age: Int) {
+        companion object {
+            fun parse(json: JSONObject) = Profile(
+                json.getDouble("h").toFloat(), json.getDouble("w").toFloat(), json.optBoolean("male", true),
+                json.optInt("age", 30)
+            ).takeIf { it.height in 50f..260f && it.weight in 20f..400f }
+        }
+    }
+    private val _profile = MutableStateFlow<Profile?>(null)
+    val profile: StateFlow<Profile?> = _profile.asStateFlow()
+
     private val _shortcutAnswer = MutableStateFlow<String?>(null)
     /** What the iPhone said about the last shortcut asked for. */
     val shortcutAnswer: StateFlow<String?> = _shortcutAnswer.asStateFlow()
@@ -125,6 +139,7 @@ object PhoneLink {
         _agenda.value = saved(KEY_AGENDA, Agenda::parse)
         _verse.value = saved(KEY_VERSE, Verse::parse)
         _shortcuts.value = saved(KEY_SHORTCUTS, ::shortcutNames).orEmpty()
+        _profile.value = saved(KEY_PROFILE, Profile::parse)
         val quiet = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = sendState()
         }
@@ -243,6 +258,27 @@ object PhoneLink {
         send("cam") { put("do", "close") }
     }
 
+    private fun pendingReadings(): List<JSONObject> = runCatching {
+        val saved = org.json.JSONArray(prefs.getString(KEY_READINGS, "[]"))
+        List(saved.length()) { saved.getJSONObject(it) }
+    }.getOrDefault(emptyList())
+
+    /** From Galaxios Health. Kept until the iPhone says it has it, so none is lost while apart. */
+    fun sendReading(reading: JSONObject) {
+        synchronized(this) {
+            val all = (pendingReadings().filter { it.optString("id") != reading.optString("id") } + reading).takeLast(200)
+            prefs.edit().putString(KEY_READINGS, org.json.JSONArray(all).toString()).apply()
+        }
+        sendReadings()
+    }
+
+    private fun sendReadings() {
+        if (!connected.value) return
+        pendingReadings().forEach { reading ->
+            send("reading") { reading.keys().forEach { key -> put(key, reading.get(key)) } }
+        }
+    }
+
     /** What the iPhone's switches show. */
     fun sendState() {
         if (!connected.value) return
@@ -350,10 +386,25 @@ object PhoneLink {
                 }
                 // The first time: the iPhone may have this watch's settings from before a reset
                 if (!Backup.hasAsked(app)) send("restore?") else sendBackup()
+                json.optJSONObject("profile")?.let { p ->
+                    _profile.value = Profile.parse(p)
+                    prefs.edit().putString(KEY_PROFILE, p.toString()).apply()
+                }
                 sendState()
                 sendWorkouts()
+                sendReadings()
             }
             "ack" -> WorkoutStore.get(app).markSynced(json.getLong("id"))
+            // Saved in the iPhone's Health: no need to send it again
+            "gotReading" -> synchronized(this) {
+                val id = json.getString("id")
+                val left = pendingReadings().filter { it.optString("id") != id }
+                prefs.edit().putString(KEY_READINGS, org.json.JSONArray(left).toString()).apply()
+            }
+            "measure" -> send("measuring") {
+                put("kind", json.getString("kind"))
+                put("ok", HealthSensors.startFromPhone(app, json.getString("kind")))
+            }
             "restore" -> {
                 Backup.markAsked(app)
                 json.optJSONObject("prefs")?.let { saved ->

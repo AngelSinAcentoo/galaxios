@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Only apps signed with Galaxios's key may hold it: Galaxios and this one -->
+    <permission
+        android:name="com.watchbridge.permission.HEALTH_READINGS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.watchbridge.permission.HEALTH_READINGS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher_health"
+        android:label="Galaxios Health"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <uses-library
+            android:name="com.google.android.wearable"
+            android:required="false" />
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
+
+        <!-- No icon of its own: Galaxios opens it, also when the iPhone asks for a measurement -->
+        <activity
+            android:name=".health.MeasureActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="com.watchbridge.permission.HEALTH_READINGS"
+            android:taskAffinity="com.watchbridge.health" />
+    </application>
+</manifest>

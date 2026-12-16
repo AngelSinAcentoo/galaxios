@@ -81,6 +81,7 @@ fun HomeScreen(
     onNavigateTo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val hasHealthSensors = remember { com.watchbridge.phone.HealthSensors.isInstalled(context) }
     val phone by PhoneSwitch.current(context).collectAsState()
     val noMedia = remember { MutableStateFlow(AmsMediaManager.MediaState()) }
     val media by (WatchBridgeService.mediaManager?.state ?: noMedia).collectAsState()
@@ -214,6 +215,18 @@ fun HomeScreen(
                         Column(Modifier.padding(start = 10.dp)) {
                             Text("Shortcuts", style = MaterialTheme.typography.title3)
                             Detail("Run them on the iPhone")
+                        }
+                    }
+                }
+            }
+            // Samsung's health sensors, where Galaxios Health is installed (health/README.md)
+            if (hasHealthSensors) item {
+                Platter(onClick = { com.watchbridge.phone.HealthSensors.open(context) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_health), null, Modifier.size(28.dp), tint = SystemColors.Pink)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Measure", style = MaterialTheme.typography.title3)
+                            Detail("Heart, blood oxygen, stress, body")
                         }
                     }
                 }

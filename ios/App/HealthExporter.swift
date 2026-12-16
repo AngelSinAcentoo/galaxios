@@ -37,17 +37,31 @@ final class HealthExporter: ObservableObject {
         .sleep: HKCategoryType(.sleepAnalysis)
     ]
 
-    private static let shared = Set(types.values).union([HKWorkoutType.workoutType(), HKSeriesType.workoutRoute()])
+    /// What Galaxios Health measures with Samsung's sensors.
+    private static let readings: Set<HKSampleType> = [
+        HKQuantityType(.oxygenSaturation), HKQuantityType(.heartRateVariabilitySDNN),
+        HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass)
+    ]
 
-    /// Turned on by a version that didn't know workouts yet.
+    private static let shared = Set(types.values).union([HKWorkoutType.workoutType(), HKSeriesType.workoutRoute()])
+        .union(readings)
+
+    /// Height, weight, sex and age: the watch needs them for body composition.
+    private static let read: Set<HKObjectType> = [
+        HKQuantityType(.height), HKQuantityType(.bodyMass),
+        HKCharacteristicType(.biologicalSex), HKCharacteristicType(.dateOfBirth)
+    ]
+
+    /// Turned on by a version that didn't know workouts or Samsung's sensors yet.
     var shouldAskAgain: Bool {
         state != .off && state != .unavailable
-            && store.authorizationStatus(for: HKWorkoutType.workoutType()) == .notDetermined
+            && (store.authorizationStatus(for: HKWorkoutType.workoutType()) == .notDetermined
+                || store.authorizationStatus(for: HKQuantityType(.oxygenSaturation)) == .notDetermined)
     }
 
     func turnOn() async {
         do {
-            try await store.requestAuthorization(toShare: Self.shared, read: [])
+            try await store.requestAuthorization(toShare: Self.shared, read: Self.read)
             defaults.set(true, forKey: Self.enabledKey)
             state = .on
         } catch {
@@ -96,6 +110,67 @@ final class HealthExporter: ObservableObject {
 
     /// Saves a workout with its route; true when it's there. The steps, distance and heart rate
     /// of that time come with the other records, so they aren't added again.
+    /// A measurement from Galaxios Health. Returns true when Health has it, or doesn't want it.
+    func save(reading: WatchReading, watch: String?) async -> Bool {
+        guard defaults.bool(forKey: Self.enabledKey), state != .unavailable else { return true }
+        let device = HKDevice(
+            name: "Galaxy Watch", manufacturer: "Samsung", model: watch, hardwareVersion: nil,
+            firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil
+        )
+        func sample(_ type: HKQuantityTypeIdentifier, _ unit: HKUnit, _ value: Double?) -> HKQuantitySample? {
+            let quantityType = HKQuantityType(type)
+            guard let value, store.authorizationStatus(for: quantityType) == .sharingAuthorized else { return nil }
+            return HKQuantitySample(
+                type: quantityType, quantity: HKQuantity(unit: unit, doubleValue: value),
+                start: reading.date, end: reading.date, device: device,
+                metadata: [HKMetadataKeySyncIdentifier: "watchbridge-\(reading.id)-\(type.rawValue)", HKMetadataKeySyncVersion: 1]
+            )
+        }
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let samples: [HKQuantitySample?] = switch reading.kind {
+        case .heart: [sample(.heartRate, bpm, reading.value("hr"))]
+        case .oxygen: [sample(.oxygenSaturation, .percent(), reading.value("spo2").map { $0 / 100 }),
+                       sample(.heartRate, bpm, reading.value("hr"))]
+        case .hrv: [sample(.heartRateVariabilitySDNN, .secondUnit(with: .milli), reading.value("sdnn")),
+                    sample(.heartRate, bpm, reading.value("hr"))]
+        case .body: [sample(.bodyFatPercentage, .percent(), reading.value("fat").map { $0 / 100 }),
+                     sample(.leanBodyMass, .gramUnit(with: .kilo), reading.value("lean"))]
+        // Apple Health has no place for skin temperature: it stays in Galaxios
+        case .skin: []
+        }
+        let ready = samples.compactMap { $0 }
+        guard !ready.isEmpty else { return true }
+        do {
+            try await store.save(ready)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// For body composition on the watch, from what Health knows.
+    func profile() async -> [String: Any]? {
+        guard defaults.bool(forKey: Self.enabledKey), state != .unavailable else { return nil }
+        func latest(_ type: HKQuantityTypeIdentifier, _ unit: HKUnit) async -> Double? {
+            let descriptor = HKSampleQueryDescriptor(
+                predicates: [.quantitySample(type: HKQuantityType(type))],
+                sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1
+            )
+            return try? await descriptor.result(for: store).first?.quantity.doubleValue(for: unit)
+        }
+        guard let height = await latest(.height, .meterUnit(with: .centi)),
+              let weight = await latest(.bodyMass, .gramUnit(with: .kilo)) else { return nil }
+        var profile: [String: Any] = ["h": height, "w": weight]
+        if let sex = try? store.biologicalSex().biologicalSex, sex == .male || sex == .female {
+            profile["male"] = sex == .male
+        }
+        if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth),
+           let age = Calendar.current.dateComponents([.year], from: date, to: .now).year {
+            profile["age"] = age
+        }
+        return profile
+    }
+
     func save(_ workout: Workout, name: String, watch: String?) async -> Bool {
         guard defaults.bool(forKey: Self.enabledKey), state != .unavailable,
               store.authorizationStatus(for: HKWorkoutType.workoutType()) == .sharingAuthorized else { return false }

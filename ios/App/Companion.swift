@@ -14,6 +14,10 @@ final class Companion: ObservableObject {
     let agenda = AgendaService()
     let faith = FaithService()
     let shortcuts = ShortcutRunner()
+    /// Samsung's sensors on the watch, through Galaxios Health.
+    let readings = WatchReadings()
+    /// From Health, for body composition on the watch.
+    private var profile: [String: Any]?
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -102,9 +106,11 @@ final class Companion: ObservableObject {
 
     private func hello() {
         let units = DistanceUnits.current.name
-        let isSent = link.send(Message.json("hello", [
+        var hello: [String: Any] = [
             "maxHR": maxHeartRate, "fresh": library.isNew, "units": units, "goal": stepGoal
-        ]))
+        ]
+        if let profile { hello["profile"] = profile }
+        let isSent = link.send(Message.json("hello", hello))
         if isSent { toldUnits = units }
     }
 
@@ -143,6 +149,11 @@ final class Companion: ObservableObject {
         }
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
+            let profile = await link.health.profile()
+            if (profile.map { NSDictionary(dictionary: $0) }) != (self.profile.map { NSDictionary(dictionary: $0) }) {
+                self.profile = profile
+                hello()
+            }
             await agenda.refresh()
             await faith.refresh()
             await saveToHealth()
@@ -198,6 +209,20 @@ final class Companion: ObservableObject {
         case "remind":
             if let text = json["text"] as? String {
                 link.send(Message.json("reminded", ["say": agenda.add(spoken: text)]))
+            }
+        case "reading":
+            guard let reading = WatchReading(json) else { break }
+            readings.add(reading)
+            Task {
+                // Health first: the watch keeps sending it until the iPhone says it's saved
+                if await link.health.save(reading: reading, watch: link.details?.model) {
+                    link.send(Message.json("gotReading", ["id": reading.id]))
+                }
+            }
+        case "measuring":
+            if json["ok"] as? Bool != true {
+                readings.asked = nil
+                readings.problem = "Galaxios Health isn't on the watch. SETUP.md says how to add it."
             }
         case "run":
             if let name = json["name"] as? String {
@@ -319,6 +344,16 @@ final class Companion: ObservableObject {
     func setWatch(_ key: String, _ value: Any) {
         guard link.send(Message.json("set", ["k": key, "v": value])) else { return }
         watchDisplay.values[key] = value
+    }
+
+    /// Brings the measurement up on the watch.
+    func measure(_ kind: WatchReading.Kind) {
+        readings.problem = nil
+        if link.send(Message.json("measure", ["kind": kind.rawValue])) {
+            readings.asked = kind
+        } else {
+            readings.problem = "The watch isn't connected."
+        }
     }
 
     func setDoNotDisturb(_ on: Bool) {
