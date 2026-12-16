@@ -64,6 +64,9 @@ struct ControlsView: View {
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
                     }
+                    NavigationLink { WatchDisplayView() } label: {
+                        IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
+                    }
                 } footer: { Text(controlsNote) }
                 .disabled(!link.canTalk)
 

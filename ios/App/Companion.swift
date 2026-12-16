@@ -21,6 +21,8 @@ final class Companion: ObservableObject {
     /// Nil until the watch has said so.
     @Published private(set) var watchDoNotDisturb: Bool?
     @Published private(set) var canSetDoNotDisturb = false
+    /// The watch's display and sound settings, as far as Galaxios may change them.
+    @Published private(set) var watchDisplay = WatchDisplay()
     @Published var showsCamera = false
     @Published var maxHeartRate = UserDefaults.standard.object(forKey: "maxHeartRate") as? Int ?? 190 {
         didSet {
@@ -177,6 +179,8 @@ final class Companion: ObservableObject {
         switch json["t"] as? String {
         case "find":
             if json["on"] as? Bool == true { finder.start() } else { finder.stop() }
+        case "agenda?":
+            Task { await agenda.refresh(always: true) }
         case "weather":
             weather.refresh(olderThan: 600)
         case "clip":
@@ -204,6 +208,7 @@ final class Companion: ObservableObject {
         case "state":
             watchDoNotDisturb = json["dnd"] as? Bool
             canSetDoNotDisturb = json["dndAllowed"] as? Bool ?? false
+            if let values = json["disp"] as? [String: Any] { watchDisplay = WatchDisplay(values) }
         case "cam":
             handleCamera(json["do"] as? String)
         default:
@@ -308,6 +313,12 @@ final class Companion: ObservableObject {
         guard link.canTalk else { return false }
         findWatch(on)
         return true
+    }
+
+    /// Changes one of the watch's display or sound settings; the watch answers with all of them.
+    func setWatch(_ key: String, _ value: Any) {
+        guard link.send(Message.json("set", ["k": key, "v": value])) else { return }
+        watchDisplay.values[key] = value
     }
 
     func setDoNotDisturb(_ on: Bool) {

@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import kotlin.concurrent.thread
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -131,9 +132,12 @@ object PhoneLink {
             quiet,
             IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED).apply {
                 addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
+                addAction(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
             },
             Context.RECEIVER_NOT_EXPORTED
         )
+        // Display settings changed on the watch, or from the iPhone: tell the iPhone what they are now
+        WatchSettings.watch(app) { sendState() }
     }
 
     private fun <T> saved(key: String, parse: (JSONObject) -> T): T? = prefs.getString(key, null)?.let {
@@ -203,6 +207,9 @@ object PhoneLink {
 
     fun refreshWeather() = send("weather")
 
+    /** The iPhone sends its calendar again, also when nothing changed. */
+    fun refreshAgenda() = send("agenda?")
+
     /** Is the iPhone charging? Answered at once, also when its app is closed. */
     fun askBattery() {
         if (connected.value) send("battery")
@@ -244,6 +251,7 @@ object PhoneLink {
         send("state") {
             put("dnd", quiet)
             put("dndAllowed", allowed)
+            WatchSettings.fill(app, this)
         }
     }
 
@@ -369,6 +377,8 @@ object PhoneLink {
                 DoNotDisturb.set(app, json.getBoolean("on"))
                 sendState()
             }
+            // A display or sound setting changed on the iPhone
+            "set" -> if (!WatchSettings.apply(app, json.getString("k"), json)) sendState()
             "weather" -> {
                 _weather.value = Weather.parse(json)
                 prefs.edit().putString(KEY_WEATHER, json.toString()).apply()
@@ -382,13 +392,20 @@ object PhoneLink {
                 _agenda.value = Agenda.parse(json)
                 prefs.edit().putString(KEY_AGENDA, json.toString()).apply()
                 updateGlances()
+                // The next two weeks, for the watch's own Calendar (older iPhone apps don't send them)
+                WatchCalendar.parse(json.optJSONArray("week"))?.let { week ->
+                    thread(name = "WatchCalendar") { WatchCalendar.mirror(app, week) }
+                }
             }
             // Turned off on the iPhone: don't keep showing what it was
             "forget" -> {
                 val what = json.getString("what")
                 prefs.edit().remove(what).apply()
                 if (what == KEY_WEATHER) _weather.value = null
-                if (what == KEY_AGENDA) _agenda.value = null
+                if (what == KEY_AGENDA) {
+                    _agenda.value = null
+                    thread(name = "WatchCalendar") { WatchCalendar.mirror(app, emptyList()) }
+                }
                 if (what == KEY_VERSE) _verse.value = null
                 updateGlances()
             }

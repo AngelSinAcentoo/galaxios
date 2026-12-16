@@ -170,6 +170,11 @@ class WatchBridgeService : Service() {
         Log.i(TAG, "Service created")
         // So the iPhone offers to share contacts and messages with the watch
         com.watchbridge.classic.ClassicLink.publishRecords(this)
+        // The iPhone's contacts in the watch's own apps, also those synced before this was on
+        kotlin.concurrent.thread(name = "WatchContacts") {
+            val book = com.watchbridge.classic.Phonebook.get(this)
+            com.watchbridge.phone.WatchContacts.mirror(this, book.contacts.value, book::photoFile)
+        }
 
         val settings = SettingsManager(this)
         val connMgr = BleConnectionManager(this)

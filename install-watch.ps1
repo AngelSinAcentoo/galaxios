@@ -100,6 +100,12 @@ foreach ($name in 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION') {
 # Updates from the watch itself, under Settings > Updates
 & $Adb -s $watch shell cmd appops set $Package REQUEST_INSTALL_PACKAGES allow
 & $Adb -s $watch shell cmd deviceidle whitelist "+$Package"
+# The watch's display and wake settings from the iPhone, and its contacts and calendar
+& $Adb -s $watch shell cmd appops set $Package WRITE_SETTINGS allow
+& $Adb -s $watch shell "pm grant $Package android.permission.WRITE_SECURE_SETTINGS 2>/dev/null"
+foreach ($name in 'READ_CONTACTS', 'WRITE_CONTACTS', 'READ_CALENDAR', 'WRITE_CALENDAR') {
+    & $Adb -s $watch shell "pm grant $Package android.permission.$name 2>/dev/null"
+}
 
 & $Adb -s $watch shell am start -n "$Package/.MainActivity" | Out-Null
 Write-Host "`nInstalled. Galaxios is open on the watch: continue with step 3 in SETUP.md." -ForegroundColor Green
