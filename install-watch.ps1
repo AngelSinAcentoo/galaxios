@@ -112,7 +112,11 @@ $health = Join-Path $PSScriptRoot 'health\build\outputs\apk\release\health-relea
 if (Test-Path $health) {
     Write-Host 'Installing Galaxios Health.'
     & $Adb -s $watch install -r $health
-    & $Adb -s $watch shell "pm grant com.watchbridge.health android.permission.BODY_SENSORS 2>/dev/null"
+    foreach ($name in 'BODY_SENSORS', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS') {
+        & $Adb -s $watch shell "pm grant com.watchbridge.health android.permission.$name 2>/dev/null"
+    }
+    # Overnight tracking starts and stops on time
+    & $Adb -s $watch shell "appops set com.watchbridge.health SCHEDULE_EXACT_ALARM allow"
 }
 
 & $Adb -s $watch shell am start -n "$Package/.MainActivity" | Out-Null

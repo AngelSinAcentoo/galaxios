@@ -456,6 +456,7 @@
             android:permission="com.watchbridge.permission.HEALTH_READINGS">
             <intent-filter>
                 <action android:name="com.watchbridge.action.HEALTH_READING" />
+                <action android:name="com.watchbridge.action.HEALTH_NIGHT" />
             </intent-filter>
         </receiver>
     </application>

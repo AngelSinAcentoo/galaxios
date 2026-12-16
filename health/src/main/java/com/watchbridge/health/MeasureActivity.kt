@@ -6,6 +6,19 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
+import com.watchbridge.ui.components.SwitchRow
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +57,8 @@ class MeasureActivity : ComponentActivity() {
     private lateinit var sensors: Sensors
     private var kind by mutableStateOf<Kind?>(null)
     private var profile: Profile? = null
+    /** For breathing, when the iPhone chose. */
+    private var minutes = 0
     private val askSensors = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,10 +75,12 @@ class MeasureActivity : ComponentActivity() {
         setContent {
             WatchBridgeTheme {
                 val current = kind
-                if (current == null) Menu(lastReadings(this)) { kind = it }
-                else Measure(current, sensors, profile, onReading = ::deliver, onClose = {
-                    if (intent.getStringExtra(EXTRA_KIND) != null) finish() else kind = null
-                })
+                val close = { if (intent.getStringExtra(EXTRA_KIND) != null) finish() else kind = null }
+                when (current) {
+                    null -> Menu(lastReadings(this)) { kind = it }
+                    Kind.BREATHE -> Breathe(sensors, minutes, onReading = ::deliver, onClose = close)
+                    else -> Measure(current, sensors, profile, onReading = ::deliver, onClose = close)
+                }
             }
         }
     }
@@ -87,22 +104,13 @@ class MeasureActivity : ComponentActivity() {
             .putBoolean(EXTRA_MALE, intent.getBooleanExtra(EXTRA_MALE, true))
             .putInt(EXTRA_AGE, intent.getIntExtra(EXTRA_AGE, 30))
             .apply()
-        profile = Profile(
-            prefs.getFloat(EXTRA_HEIGHT, 0f), prefs.getFloat(EXTRA_WEIGHT, 0f),
-            prefs.getBoolean(EXTRA_MALE, true), prefs.getInt(EXTRA_AGE, 30)
-        ).takeIf { it.height > 50 && it.weight > 20 }
-        intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) } }
+        profile = profile(this)
+        minutes = intent.getIntExtra(EXTRA_MINUTES, 0)
+        intent.getStringExtra(EXTRA_KIND)?.let { name -> Kind.entries.firstOrNull { it.name.equals(name, true) && it.onDemand } }
             ?.let { kind = it }
     }
 
-    /** To Galaxios, which only takes it from an app signed with its own key. */
-    private fun deliver(reading: Reading) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("last_${reading.kind.name}", reading.json().toString()).apply()
-        sendBroadcast(
-            Intent(ACTION_READING).setPackage(GALAXIOS).putExtra(EXTRA_READING, reading.json().toString()),
-            PERMISSION_READINGS
-        )
-    }
+    private fun deliver(reading: Reading) = Galaxios.deliver(this, reading)
 
     companion object {
         const val GALAXIOS = "com.watchbridge"
@@ -114,7 +122,16 @@ class MeasureActivity : ComponentActivity() {
         const val EXTRA_WEIGHT = "weight"
         const val EXTRA_MALE = "male"
         const val EXTRA_AGE = "age"
+        const val EXTRA_MINUTES = "minutes"
         private const val PREFS = "health"
+
+        fun profile(context: Context): Profile? {
+            val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            return Profile(
+                prefs.getFloat(EXTRA_HEIGHT, 0f), prefs.getFloat(EXTRA_WEIGHT, 0f),
+                prefs.getBoolean(EXTRA_MALE, true), prefs.getInt(EXTRA_AGE, 30)
+            ).takeIf { it.height > 50 && it.weight > 20 }
+        }
 
         fun lastReadings(context: Context): Map<Kind, String> {
             val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -138,6 +155,10 @@ private fun Kind.color(): Color = when (this) {
     Kind.SKIN -> SystemColors.Orange
     Kind.HRV -> SystemColors.Indigo
     Kind.BODY -> SystemColors.Green
+    Kind.ECG -> SystemColors.Pink
+    Kind.BREATHE -> SystemColors.Teal
+    Kind.NIGHT -> SystemColors.Indigo
+    Kind.SWEAT -> SystemColors.Orange
 }
 
 private fun Kind.how(): String = when (this) {
@@ -146,18 +167,115 @@ private fun Kind.how(): String = when (this) {
     Kind.SKIN -> "Wear the watch snugly for a few seconds."
     Kind.HRV -> "Sit still and breathe normally. It measures for a minute once it finds your pulse."
     Kind.BODY -> "Hold your arms away from your body, and touch the two keys with your middle and ring fingers until it's done."
+    Kind.ECG -> "Rest your arm on a table and a fingertip of the other hand on the top key for 30 seconds."
+    Kind.BREATHE -> "Breathe in as the circle grows, and out as it shrinks."
+    Kind.NIGHT, Kind.SWEAT -> ""
 }
 
 @Composable
 private fun Menu(last: Map<Kind, String>, onStart: (Kind) -> Unit) {
+    val context = LocalContext.current
+    var night by remember { mutableStateOf(Night.settings(context)) }
     WatchList("Health") {
-        Kind.entries.forEach { kind ->
+        Kind.entries.filter { it.onDemand }.forEach { kind ->
             item { CapsuleButton(kind.title, kind.color()) { onStart(kind) } }
             last[kind]?.let { item { Footnote("Last: $it") } }
         }
         item {
-            Footnote("Readings go to your iPhone's Health through Galaxios. Stress is Galaxios's own estimate from your heart rate variability. For fitness, not for medical use.")
+            SwitchRow(
+                "Overnight", night.on,
+                "HRV and temperature, %d:%02d–%d:%02d".format(night.start / 60, night.start % 60, night.end / 60, night.end % 60)
+            ) { on ->
+                night = night.copy(on = on)
+                Night.set(context, night)
+            }
         }
+        last[Kind.NIGHT]?.let { item { Footnote("Last night: $it") } }
+        item {
+            Footnote("Readings go to your iPhone's Health through Galaxios. Overnight tracking uses more battery; set its hours on the iPhone. Stress is Galaxios's own estimate from your heart rate variability. For fitness, not for medical use.")
+        }
+    }
+}
+
+/** Slow breathing, six breaths a minute: four seconds in, six out. */
+@Composable
+private fun Breathe(sensors: Sensors, preset: Int, onReading: (Reading) -> Unit, onClose: () -> Unit) {
+    val color = Kind.BREATHE.color()
+    var length by remember { mutableStateOf(preset.takeIf { it in 1..10 }) }
+    var state by remember { mutableStateOf<Measuring?>(null) }
+    val context = LocalContext.current
+
+    val chosen = length
+    if (chosen != null) LaunchedEffect(chosen) {
+        sensors.measure(Kind.BREATHE, null, chosen * 60).collect {
+            state = it
+            if (it is Measuring.Done) onReading(it.reading)
+        }
+    }
+
+    WatchScreen(color) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (val now = state) {
+                is Measuring.Done -> {
+                    Text("Well Done", style = MaterialTheme.typography.title3)
+                    Text(now.reading.headline, style = MaterialTheme.typography.title2, color = color)
+                    now.reading.values["rmssd"]?.let { Footnote("${Sensors.stress(it.toFloat())} stress afterwards") }
+                    Footnote("Saved as Mindful Minutes")
+                    CapsuleButton("Done", color, onClick = onClose)
+                }
+                is Measuring.Failed -> {
+                    Text(now.message, style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center)
+                    CapsuleButton("Close", null, onClick = onClose)
+                }
+                else -> if (chosen == null) {
+                    Text("Breathe", style = MaterialTheme.typography.title3)
+                    listOf(1, 3, 5).forEach { minutes ->
+                        CapsuleButton("$minutes min", if (minutes == 1) color else null) { length = minutes }
+                    }
+                } else {
+                    val transition = rememberInfiniteTransition(label = "breath")
+                    val size by transition.animateFloat(
+                        0.45f, 1f,
+                        infiniteRepeatable(
+                            keyframes {
+                                durationMillis = 10_000
+                                0.45f at 0 using FastOutSlowInEasing
+                                1f at 4_000 using FastOutSlowInEasing
+                                0.45f at 10_000
+                            }
+                        ),
+                        label = "size"
+                    )
+                    var phase by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            phase = true
+                            tick(context)
+                            delay(4_000)
+                            phase = false
+                            tick(context)
+                            delay(6_000)
+                        }
+                    }
+                    Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(110.dp * size).background(color.copy(alpha = 0.55f), CircleShape))
+                    }
+                    Text(if (phase) "Breathe in" else "Breathe out", style = MaterialTheme.typography.caption1)
+                    CapsuleButton("End", null, onClick = onClose)
+                }
+            }
+        }
+    }
+}
+
+private fun tick(context: Context) {
+    runCatching {
+        context.getSystemService(Vibrator::class.java)
+            ?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
     }
 }
 
@@ -196,7 +314,7 @@ private fun Measure(
                 }
                 is Measuring.Done -> {
                     Text(now.reading.headline, style = MaterialTheme.typography.title1, color = kind.color())
-                    Footnote("Sent to your iPhone")
+                    Footnote(if (kind == Kind.ECG) "The recording goes to your iPhone as a PDF" else "Sent to your iPhone")
                     CapsuleButton("Done", kind.color(), onClick = onClose)
                 }
                 is Measuring.Failed -> {

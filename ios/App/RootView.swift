@@ -74,6 +74,16 @@ struct ControlsView: View {
                 .disabled(!link.canTalk)
 
                 Section {
+                    NavigationLink { WatchPlaceView(place: link.place) } label: {
+                        LabeledContent {
+                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(.orange) }
+                        } label: {
+                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: .orange)
+                        }
+                    }
+                }
+
+                Section {
                     WeatherRow(weather: companion.weather)
                     AgendaRow(agenda: companion.agenda)
                 } header: {

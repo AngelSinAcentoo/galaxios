@@ -288,6 +288,7 @@ object PhoneLink {
             put("dnd", quiet)
             put("dndAllowed", allowed)
             WatchSettings.fill(app, this)
+            HealthSensors.fill(app, this)
         }
     }
 
@@ -365,6 +366,7 @@ object PhoneLink {
         if (kind != "cam") Log.i(TAG, "Received '$kind'")
         when (kind) {
             "hello" -> {
+                HealthSensors.askNight(app)
                 json.optInt("maxHR").takeIf { it in 100..230 }?.let {
                     _maxHeartRate.value = it
                     prefs.edit().putInt(KEY_MAX_HEART_RATE, it).apply()
@@ -403,8 +405,9 @@ object PhoneLink {
             }
             "measure" -> send("measuring") {
                 put("kind", json.getString("kind"))
-                put("ok", HealthSensors.startFromPhone(app, json.getString("kind")))
+                put("ok", HealthSensors.startFromPhone(app, json.getString("kind"), json.optInt("minutes")))
             }
+            "night" -> HealthSensors.setNight(app, json)
             "restore" -> {
                 Backup.markAsked(app)
                 json.optJSONObject("prefs")?.let { saved ->

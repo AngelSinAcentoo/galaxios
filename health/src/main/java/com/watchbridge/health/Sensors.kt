@@ -7,6 +7,7 @@ import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
 import com.samsung.android.service.health.tracking.HealthTrackingService
 import com.samsung.android.service.health.tracking.data.DataPoint
+import com.samsung.android.service.health.tracking.data.ExerciseType
 import com.samsung.android.service.health.tracking.data.HealthTrackerType
 import com.samsung.android.service.health.tracking.data.TrackerUserProfile
 import com.samsung.android.service.health.tracking.data.ValueKey
@@ -29,21 +30,31 @@ sealed interface Measuring {
     data class Failed(val message: String) : Measuring
 }
 
-enum class Kind(val title: String, val seconds: Int) {
+/** [onDemand]: measured from the menu. The others come from tracking in the background. */
+enum class Kind(val title: String, val seconds: Int, val onDemand: Boolean = true) {
     HEART("Heart Rate", 20),
     OXYGEN("Blood Oxygen", 30),
     SKIN("Skin Temperature", 10),
     HRV("Stress and HRV", 60),
-    BODY("Body Composition", 30)
+    BODY("Body Composition", 30),
+    ECG("ECG", 30),
+    BREATHE("Breathe", 60),
+    NIGHT("Overnight", 0, onDemand = false),
+    SWEAT("Sweat Loss", 0, onDemand = false)
 }
 
 /** A finished measurement, as Galaxios sends it to the iPhone. */
-data class Reading(val kind: Kind, val at: Long, val values: Map<String, Number>) {
-    fun json(): JSONObject = JSONObject().apply {
+data class Reading(
+    val kind: Kind, val at: Long, val values: Map<String, Number>,
+    /** Lists and traces, which the watch doesn't keep as its last reading. */
+    val extra: JSONObject? = null
+) {
+    fun json(withExtra: Boolean = true): JSONObject = JSONObject().apply {
         put("id", "${kind.name.lowercase()}-$at")
         put("kind", kind.name.lowercase())
         put("at", at / 1000)
         values.forEach { (key, value) -> put(key, value) }
+        if (withExtra) extra?.let { more -> more.keys().forEach { put(it, more.get(it)) } }
     }
 
     /** The main number, as the watch shows it. */
@@ -53,6 +64,10 @@ data class Reading(val kind: Kind, val at: Long, val values: Map<String, Number>
         Kind.SKIN -> "%.1f °C".format(values["temp"]!!.toFloat())
         Kind.HRV -> "${Sensors.stress(values["rmssd"]!!.toFloat())} stress"
         Kind.BODY -> "%.1f%% fat".format(values["fat"]!!.toFloat())
+        Kind.ECG -> values["hr"]?.let { "$it bpm" } ?: "Recorded"
+        Kind.BREATHE -> "${values["minutes"]} min" + (values["hr"]?.let { ", $it bpm" } ?: "")
+        Kind.NIGHT -> values["sdnn"]?.let { "HRV ${it.toFloat().roundToInt()} ms" } ?: "%.1f °C".format(values["temp"]!!.toFloat())
+        Kind.SWEAT -> "${values["ml"]} ml"
     }
 }
 
@@ -87,15 +102,35 @@ class Sensors(private val context: Context) {
         service = null
     }
 
-    fun measure(kind: Kind, profile: Profile?): Flow<Measuring> = callbackFlow {
+    /** For tracking in the background; null when the watch can't. */
+    suspend fun tracker(
+        type: HealthTrackerType, profile: Profile? = null, exercise: ExerciseType? = null
+    ): HealthTracker? {
+        val service = runCatching { service() }.getOrNull() ?: return null
+        if (type !in service.trackingCapability.supportHealthTrackerTypes) return null
+        return runCatching {
+            when {
+                exercise != null -> service.getHealthTracker(type, profile!!.tracker(), exercise)
+                profile != null -> service.getHealthTracker(type, profile.tracker())
+                else -> service.getHealthTracker(type)
+            }
+        }.onFailure { Log.w(TAG, "No $type tracker", it) }.getOrNull()
+    }
+
+    /** [length] in seconds, for breathing. */
+    fun measure(kind: Kind, profile: Profile?, length: Int = kind.seconds): Flow<Measuring> = callbackFlow {
         val started = System.currentTimeMillis()
         // The pulse takes 5 to 20 seconds to lock on: HRV's minute counts from then
         var locked = 0L
         fun progress(): Float {
             val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
-            return ((System.currentTimeMillis() - from) / (kind.seconds * 1000f)).coerceIn(0f, 0.99f)
+            return ((System.currentTimeMillis() - from) / (length * 1000f)).coerceIn(0f, 0.99f)
         }
-        var hint: String? = if (kind == Kind.HEART || kind == Kind.HRV) "Finding your pulse…" else null
+        var hint: String? = when (kind) {
+            Kind.HEART, Kind.HRV -> "Finding your pulse…"
+            Kind.ECG -> "Rest a fingertip on the top key"
+            else -> null
+        }
 
         val service = try {
             service()
@@ -110,8 +145,10 @@ class Sensors(private val context: Context) {
         val type = when (kind) {
             Kind.OXYGEN -> HealthTrackerType.SPO2_ON_DEMAND
             Kind.SKIN -> HealthTrackerType.SKIN_TEMPERATURE_ON_DEMAND
-            Kind.HEART, Kind.HRV -> HealthTrackerType.HEART_RATE_CONTINUOUS
+            Kind.HEART, Kind.HRV, Kind.BREATHE -> HealthTrackerType.HEART_RATE_CONTINUOUS
             Kind.BODY -> HealthTrackerType.BIA_ON_DEMAND
+            Kind.ECG -> HealthTrackerType.ECG_ON_DEMAND
+            Kind.NIGHT, Kind.SWEAT -> error("$kind is tracked, not measured")
         }
         if (type !in service.trackingCapability.supportHealthTrackerTypes) {
             trySend(Measuring.Failed("This watch can't measure ${kind.title.lowercase()}"))
@@ -129,6 +166,7 @@ class Sensors(private val context: Context) {
         val beats = mutableListOf<Int>()
         val rates = mutableListOf<Int>()
         val temperatures = mutableListOf<Pair<Float, Float>>()
+        val ecg = Ecg()
 
         var ended = false
 
@@ -169,7 +207,19 @@ class Sensors(private val context: Context) {
                     val air = point.value(ValueKey.SkinTemperatureSet.AMBIENT_TEMPERATURE)
                     if (skin != null && skin in 20f..45f) temperatures += skin to (air ?: Float.NaN)
                 }
-                Kind.HEART, Kind.HRV -> {
+                Kind.ECG -> {
+                    val on = point.value(ValueKey.EcgSet.LEAD_OFF) == 0
+                    val mv = point.value(ValueKey.EcgSet.ECG_MV)
+                    if (on && mv != null) {
+                        ecg.add(point.timestamp, mv)
+                        hint = "Keep your finger still on the key"
+                    } else {
+                        ecg.touchLost()
+                        hint = if (ecg.started) "Keep your finger on the top key" else "Rest a fingertip on the top key"
+                    }
+                }
+                Kind.NIGHT, Kind.SWEAT -> {}
+                Kind.HEART, Kind.HRV, Kind.BREATHE -> {
                     val ibis = point.value(ValueKey.HeartRateSet.IBI_LIST).orEmpty()
                     val states = point.value(ValueKey.HeartRateSet.IBI_STATUS_LIST).orEmpty()
                     ibis.forEachIndexed { i, ibi -> if (states.getOrNull(i) == 0 && ibi in 300..2000) beats += ibi }
@@ -242,6 +292,26 @@ class Sensors(private val context: Context) {
                         fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
                     kind == Kind.HRV && locked == 0L && elapsed >= 40 ->
                         fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
+                    kind == Kind.ECG && ecg.isDone -> ecg.result()?.let { (values, trace) ->
+                        if (ended) return@let
+                        ended = true
+                        Log.i(TAG, "ECG: $values, ${ecg.count} samples")
+                        trySend(Measuring.Done(Reading(kind, System.currentTimeMillis(), values, trace)))
+                        close()
+                    } ?: fail("The recording wasn't clear. Rest your arm on a table and try again")
+                    kind == Kind.ECG && !ecg.started && elapsed >= 60 ->
+                        fail("The watch didn't feel your finger. Rest a fingertip on the top key and try again")
+                    kind == Kind.ECG -> trySend(Measuring.Going(ecg.progress, hint))
+                    kind == Kind.BREATHE && elapsed >= length -> {
+                        val clean = steady(beats)
+                        finish(buildMap {
+                            put("minutes", length / 60)
+                            put("start", started / 1000)
+                            if (rates.isNotEmpty()) put("hr", rates.average().roundToInt())
+                            if (clean.size >= 30) put("rmssd", rmssd(clean).round1())
+                        })
+                    }
+                    kind == Kind.BREATHE -> trySend(Measuring.Going(progress(), null))
                     kind == Kind.HRV && locked > 0 && System.currentTimeMillis() - locked >= kind.seconds * 1000L -> {
                         val clean = steady(beats)
                         if (clean.size < 30) fail("The watch couldn't count enough beats. Sit still and try again")
@@ -267,7 +337,9 @@ class Sensors(private val context: Context) {
     companion object {
         private const val TAG = "GalaxiosHealth"
 
-        private fun <T> DataPoint.value(key: ValueKey<T>): T? = runCatching { getValue(key) }.getOrNull()
+        const val TAG_PUBLIC = TAG
+
+        fun <T> DataPoint.value(key: ValueKey<T>): T? = runCatching { getValue(key) }.getOrNull()
 
         /**
          * Galaxios's own estimate, from how much the heartbeat varies at rest: a calm body varies
@@ -279,7 +351,7 @@ class Sensors(private val context: Context) {
             else -> "High"
         }
 
-        private fun Float.round1() = (this * 10).roundToInt() / 10f
+        fun Float.round1() = (this * 10).roundToInt() / 10f
 
         /** Drops beats more than a fifth off the one before: missed or extra beats, not variability. */
         fun steady(ibis: List<Int>): List<Int> = ibis.filterIndexed { i, ibi ->
@@ -290,6 +362,10 @@ class Sensors(private val context: Context) {
         fun sdnn(ibis: List<Int>): Float {
             val mean = ibis.average()
             return sqrt(ibis.sumOf { (it - mean) * (it - mean) } / (ibis.size - 1)).toFloat()
+        }
+
+        fun median(values: List<Float>): Float = values.sorted().let { sorted ->
+            if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
         }
 
         fun rmssd(ibis: List<Int>): Float =
