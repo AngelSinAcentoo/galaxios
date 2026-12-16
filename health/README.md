@@ -1,8 +1,16 @@
 # Galaxios Health
 
-Samsung's health sensors on the watch: heart rate, blood oxygen, skin temperature, stress and heart rate variability, and body composition. Galaxios sends the readings to the iPhone, which saves them in Health, and the iPhone can start a measurement on the watch.
+Samsung's health sensors on the watch:
 
-It is a watch app of its own because it uses Samsung's [Health Sensor SDK](https://developer.samsung.com/health/sensor/overview.html), and Samsung lets only its partners distribute apps built with it. So it isn't on the releases page: you build it yourself, for your own watch. Galaxios keeps updating as usual, and opens it from its home screen (Measure).
+- Heart rate, blood oxygen, skin temperature, stress and heart rate variability, and body composition.
+- ECG, 30 seconds with a finger on the top button. The iPhone keeps it as a PDF you can share.
+- Guided breathing for 1, 3 or 5 minutes, saved as Mindful Minutes.
+- Overnight HRV and wrist temperature, between the bedtime and wake-up times you choose.
+- Sweat loss on runs, worked out by Samsung's sensors as you go.
+
+Galaxios sends the readings to the iPhone, which saves them in Health and keeps a history, with a widget and Siri. The iPhone can start a measurement on the watch.
+
+It is a watch app of its own because it uses Samsung's [Health Sensor SDK](https://developer.samsung.com/health/sensor/overview.html), and Samsung lets only its partners distribute apps built with it. The SDK can't be published either, so it can't be in Galaxios itself: then Galaxios couldn't be on the releases page or be built from this code. Without Samsung's approval its sensor service also only answers apps on a watch in developer mode. So Galaxios Health isn't on the releases page: you build it yourself, for your own watch. Galaxios keeps updating as usual, opens it from its home screen (Measure), and the iPhone app shows Measure on Watch once it's there.
 
 ## Build it
 
@@ -19,4 +27,4 @@ Without Samsung's approval, its sensor service talks only to apps on a watch in 
 - Stress is Galaxios's own estimate from heart rate variability (RMSSD over a minute at rest). Samsung's stress score stays inside Samsung Health.
 - Apple Health gets heart rate, blood oxygen, HRV (SDNN), body fat and lean body mass. It has no place for skin temperature, which stays in Galaxios.
 - Body composition needs your height, weight, sex and age, which the iPhone reads from Health.
-- For fitness and wellness, not for medical use.
+- For fitness and wellness, not for medical use. The ECG is not a medical device and can't tell you whether you have a heart condition.
