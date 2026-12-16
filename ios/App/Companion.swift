@@ -14,6 +14,10 @@ final class Companion: ObservableObject {
     let agenda = AgendaService()
     let faith = FaithService()
     let shortcuts = ShortcutRunner()
+    /// Samsung's sensors on the watch, through Galaxios Health.
+    let readings = WatchReadings()
+    /// From Health, for body composition on the watch.
+    private var profile: [String: Any]?
     let finder = PhoneFinder()
     let camera = RemoteCamera()
 
@@ -21,6 +25,15 @@ final class Companion: ObservableObject {
     /// Nil until the watch has said so.
     @Published private(set) var watchDoNotDisturb: Bool?
     @Published private(set) var canSetDoNotDisturb = false
+    /// The watch's display and sound settings, as far as Galaxios may change them.
+    @Published private(set) var watchDisplay = WatchDisplay()
+    /// Galaxios Health is on the watch.
+    @Published private(set) var hasHealthApp = false
+    @Published private(set) var night: NightSettings?
+    /// The watch's next alarm, from any app.
+    @Published private(set) var nextWatchAlarm: Date?
+    let watchApps = WatchApps()
+    let music = MusicToWatch()
     @Published var showsCamera = false
     @Published var maxHeartRate = UserDefaults.standard.object(forKey: "maxHeartRate") as? Int ?? 190 {
         didSet {
@@ -94,15 +107,23 @@ final class Companion: ObservableObject {
             .sink { [weak self] _ in self?.tellBattery() }.store(in: &subscriptions)
         WatchActions.findWatch = { [weak self] on in await self?.findWatchWhenNear(on) ?? false }
         WatchActions.setDoNotDisturb = { [weak self] on in self?.setDoNotDisturb(on) }
+        WatchActions.setAlarm = { [weak self] hour, minute, label in
+            self?.link.send(Message.json("alarm", ["h": hour, "m": minute, "label": label])) ?? false
+        }
+        WatchActions.measure = { [weak self] kind, minutes in
+            WatchReading.Kind(rawValue: kind).map { self?.measure($0, minutes: minutes) ?? false } ?? false
+        }
     }
 
     // MARK: Talking to the watch
 
     private func hello() {
         let units = DistanceUnits.current.name
-        let isSent = link.send(Message.json("hello", [
+        var hello: [String: Any] = [
             "maxHR": maxHeartRate, "fresh": library.isNew, "units": units, "goal": stepGoal
-        ]))
+        ]
+        if let profile { hello["profile"] = profile }
+        let isSent = link.send(Message.json("hello", hello))
         if isSent { toldUnits = units }
     }
 
@@ -141,6 +162,11 @@ final class Companion: ObservableObject {
         }
         Task {
             if link.health.shouldAskAgain { await link.turnOnHealth() }
+            let profile = await link.health.profile()
+            if (profile.map { NSDictionary(dictionary: $0) }) != (self.profile.map { NSDictionary(dictionary: $0) }) {
+                self.profile = profile
+                hello()
+            }
             await agenda.refresh()
             await faith.refresh()
             await saveToHealth()
@@ -177,6 +203,8 @@ final class Companion: ObservableObject {
         switch json["t"] as? String {
         case "find":
             if json["on"] as? Bool == true { finder.start() } else { finder.stop() }
+        case "agenda?":
+            Task { await agenda.refresh(always: true) }
         case "weather":
             weather.refresh(olderThan: 600)
         case "clip":
@@ -195,6 +223,31 @@ final class Companion: ObservableObject {
             if let text = json["text"] as? String {
                 link.send(Message.json("reminded", ["say": agenda.add(spoken: text)]))
             }
+        case "reading":
+            guard var reading = WatchReading(json) else { break }
+            if reading.kind == .ecg, reading.trace != nil {
+                reading.pdf = EcgPDF.write(reading, name: link.watch?.name)
+            }
+            readings.add(reading)
+            Task {
+                // Health first: the watch keeps sending it until the iPhone says it's saved
+                if await link.health.save(reading: reading, watch: link.details?.model) {
+                    link.send(Message.json("gotReading", ["id": reading.id]))
+                }
+            }
+        case "apps":
+            watchApps.received(json)
+        case "appIcons":
+            watchApps.receivedIcons(json)
+        case "musicProgress":
+            music.progress(json)
+        case "musicDone":
+            music.done(json)
+        case "measuring":
+            if json["ok"] as? Bool != true {
+                readings.asked = nil
+                readings.problem = "Galaxios Health isn't on the watch. SETUP.md says how to add it."
+            }
         case "run":
             if let name = json["name"] as? String {
                 link.send(Message.json("ran", ["say": shortcuts.run(name)]))
@@ -204,6 +257,10 @@ final class Companion: ObservableObject {
         case "state":
             watchDoNotDisturb = json["dnd"] as? Bool
             canSetDoNotDisturb = json["dndAllowed"] as? Bool ?? false
+            if let values = json["disp"] as? [String: Any] { watchDisplay = WatchDisplay(values) }
+            hasHealthApp = json["healthApp"] as? Bool ?? hasHealthApp
+            night = NightSettings(json["night"] as? [String: Any]) ?? night
+            nextWatchAlarm = (json["alarm"] as? Double).map { Date(timeIntervalSince1970: $0) }
         case "cam":
             handleCamera(json["do"] as? String)
         default:
@@ -308,6 +365,30 @@ final class Companion: ObservableObject {
         guard link.canTalk else { return false }
         findWatch(on)
         return true
+    }
+
+    /// Changes one of the watch's display or sound settings; the watch answers with all of them.
+    func setWatch(_ key: String, _ value: Any) {
+        guard link.send(Message.json("set", ["k": key, "v": value])) else { return }
+        watchDisplay.values[key] = value
+    }
+
+    /// Overnight tracking in Galaxios Health.
+    func setNight(_ settings: NightSettings) {
+        if link.send(Message.json("night", settings.json)) { night = settings }
+    }
+
+    /// Brings the measurement up on the watch. [minutes]: for breathing.
+    @discardableResult
+    func measure(_ kind: WatchReading.Kind, minutes: Int = 0) -> Bool {
+        readings.problem = nil
+        if link.send(Message.json("measure", ["kind": kind.rawValue, "minutes": minutes])) {
+            readings.asked = kind
+            return true
+        } else {
+            readings.problem = "The watch isn't connected."
+            return false
+        }
     }
 
     func setDoNotDisturb(_ on: Bool) {

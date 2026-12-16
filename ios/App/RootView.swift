@@ -64,8 +64,36 @@ struct ControlsView: View {
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
                     }
+                    // Only with Galaxios Health on the watch, which isn't in the public release
+                    if companion.hasHealthApp || !companion.readings.history.isEmpty {
+                        NavigationLink { MeasureView(readings: companion.readings) } label: {
+                            IconLabel("Measure on Watch", symbol: "heart.text.square.fill", color: .pink)
+                        }
+                    }
+                    NavigationLink { WatchDisplayView() } label: {
+                        IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
+                    }
+                    NavigationLink { WatchAlarmsView() } label: {
+                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: .orange)
+                    }
+                    NavigationLink { WatchAppsView(apps: companion.watchApps) } label: {
+                        IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: .gray)
+                    }
+                    NavigationLink { MusicToWatchView(music: companion.music) } label: {
+                        IconLabel("Music to Watch", symbol: "music.note", color: .red)
+                    }
                 } footer: { Text(controlsNote) }
                 .disabled(!link.canTalk)
+
+                Section {
+                    NavigationLink { WatchPlaceView(place: link.place) } label: {
+                        LabeledContent {
+                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(.orange) }
+                        } label: {
+                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: .orange)
+                        }
+                    }
+                }
 
                 Section {
                     WeatherRow(weather: companion.weather)

@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import kotlin.concurrent.thread
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -41,6 +42,8 @@ object PhoneLink {
     private const val KEY_AGENDA = "agenda"
     private const val KEY_VERSE = "verse"
     private const val KEY_SHORTCUTS = "shortcuts"
+    private const val KEY_PROFILE = "profile"
+    private const val KEY_READINGS = "pending_readings"
     private const val KEY_MAX_HEART_RATE = "max_heart_rate"
     private const val DEFAULT_MAX_HEART_RATE = 190
     private const val KEY_UNITS = "units"
@@ -107,6 +110,18 @@ object PhoneLink {
     /** The iPhone's shortcuts chosen in its app, to run from the watch. */
     val shortcuts: StateFlow<List<String>> = _shortcuts.asStateFlow()
 
+    /** Height, weight, sex and age from the iPhone's Health, for body composition. */
+    data class Profile(val height: Float, val weight: Float, val male: Boolean, val age: Int) {
+        companion object {
+            fun parse(json: JSONObject) = Profile(
+                json.getDouble("h").toFloat(), json.getDouble("w").toFloat(), json.optBoolean("male", true),
+                json.optInt("age", 30)
+            ).takeIf { it.height in 50f..260f && it.weight in 20f..400f }
+        }
+    }
+    private val _profile = MutableStateFlow<Profile?>(null)
+    val profile: StateFlow<Profile?> = _profile.asStateFlow()
+
     private val _shortcutAnswer = MutableStateFlow<String?>(null)
     /** What the iPhone said about the last shortcut asked for. */
     val shortcutAnswer: StateFlow<String?> = _shortcutAnswer.asStateFlow()
@@ -124,6 +139,7 @@ object PhoneLink {
         _agenda.value = saved(KEY_AGENDA, Agenda::parse)
         _verse.value = saved(KEY_VERSE, Verse::parse)
         _shortcuts.value = saved(KEY_SHORTCUTS, ::shortcutNames).orEmpty()
+        _profile.value = saved(KEY_PROFILE, Profile::parse)
         val quiet = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = sendState()
         }
@@ -131,9 +147,29 @@ object PhoneLink {
             quiet,
             IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED).apply {
                 addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
+                addAction(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
             },
             Context.RECEIVER_NOT_EXPORTED
         )
+        // Display settings changed on the watch, or from the iPhone: tell the iPhone what they are now
+        WatchSettings.watch(app) { sendState() }
+        WatchAlarms.watch(app) { sendState() }
+        WatchApps.watch(app) { if (appsWanted) sendApps(icons = false) }
+    }
+
+    /** The iPhone has the apps page open, or did this session. */
+    @Volatile private var appsWanted = false
+
+    private fun sendApps(icons: Boolean) {
+        if (!connected.value) return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val list = WatchApps.list(app)
+            send("apps") { list.keys().forEach { put(it, list.get(it)) } }
+            if (icons) {
+                val names = (0 until list.getJSONArray("apps").length()).map { list.getJSONArray("apps").getJSONObject(it).getString("p") }
+                WatchApps.icons(app, names).forEach { batch -> send("appIcons") { put("icons", batch.getJSONObject("icons")) } }
+            }
+        }
     }
 
     private fun <T> saved(key: String, parse: (JSONObject) -> T): T? = prefs.getString(key, null)?.let {
@@ -203,6 +239,9 @@ object PhoneLink {
 
     fun refreshWeather() = send("weather")
 
+    /** The iPhone sends its calendar again, also when nothing changed. */
+    fun refreshAgenda() = send("agenda?")
+
     /** Is the iPhone charging? Answered at once, also when its app is closed. */
     fun askBattery() {
         if (connected.value) send("battery")
@@ -236,6 +275,27 @@ object PhoneLink {
         send("cam") { put("do", "close") }
     }
 
+    private fun pendingReadings(): List<JSONObject> = runCatching {
+        val saved = org.json.JSONArray(prefs.getString(KEY_READINGS, "[]"))
+        List(saved.length()) { saved.getJSONObject(it) }
+    }.getOrDefault(emptyList())
+
+    /** From Galaxios Health. Kept until the iPhone says it has it, so none is lost while apart. */
+    fun sendReading(reading: JSONObject) {
+        synchronized(this) {
+            val all = (pendingReadings().filter { it.optString("id") != reading.optString("id") } + reading).takeLast(200)
+            prefs.edit().putString(KEY_READINGS, org.json.JSONArray(all).toString()).apply()
+        }
+        sendReadings()
+    }
+
+    private fun sendReadings() {
+        if (!connected.value) return
+        pendingReadings().forEach { reading ->
+            send("reading") { reading.keys().forEach { key -> put(key, reading.get(key)) } }
+        }
+    }
+
     /** What the iPhone's switches show. */
     fun sendState() {
         if (!connected.value) return
@@ -244,6 +304,9 @@ object PhoneLink {
         send("state") {
             put("dnd", quiet)
             put("dndAllowed", allowed)
+            WatchSettings.fill(app, this)
+            HealthSensors.fill(app, this)
+            WatchAlarms.fill(app, this)
         }
     }
 
@@ -321,6 +384,7 @@ object PhoneLink {
         if (kind != "cam") Log.i(TAG, "Received '$kind'")
         when (kind) {
             "hello" -> {
+                HealthSensors.askNight(app)
                 json.optInt("maxHR").takeIf { it in 100..230 }?.let {
                     _maxHeartRate.value = it
                     prefs.edit().putInt(KEY_MAX_HEART_RATE, it).apply()
@@ -342,10 +406,51 @@ object PhoneLink {
                 }
                 // The first time: the iPhone may have this watch's settings from before a reset
                 if (!Backup.hasAsked(app)) send("restore?") else sendBackup()
+                json.optJSONObject("profile")?.let { p ->
+                    _profile.value = Profile.parse(p)
+                    prefs.edit().putString(KEY_PROFILE, p.toString()).apply()
+                }
                 sendState()
                 sendWorkouts()
+                sendReadings()
             }
             "ack" -> WorkoutStore.get(app).markSynced(json.getLong("id"))
+            // Saved in the iPhone's Health: no need to send it again
+            "gotReading" -> synchronized(this) {
+                val id = json.getString("id")
+                val left = pendingReadings().filter { it.optString("id") != id }
+                prefs.edit().putString(KEY_READINGS, org.json.JSONArray(left).toString()).apply()
+            }
+            "measure" -> send("measuring") {
+                put("kind", json.getString("kind"))
+                put("ok", HealthSensors.startFromPhone(app, json.getString("kind"), json.optInt("minutes")))
+            }
+            "night" -> HealthSensors.setNight(app, json)
+            "apps?" -> {
+                appsWanted = true
+                sendApps(icons = json.optBoolean("icons", true))
+            }
+            "openApp" -> send("done") { put("what", "openApp"); put("ok", WatchApps.open(app, json.getString("p"))) }
+            "uninstall" -> send("done") { put("what", "uninstall"); put("ok", WatchApps.uninstall(app, json.getString("p"))) }
+            "alarm" -> send("done") { put("what", "alarm"); put("ok", WatchAlarms.set(app, json)) }
+            "alarms" -> send("done") { put("what", "alarms"); put("ok", WatchAlarms.show(app)) }
+            "music" -> {
+                val list = json.optJSONArray("files") ?: return
+                val files = (0 until list.length()).map { list.getJSONObject(it) }
+                    .map { WatchMusic.File(it.getString("url"), it.getString("name"), it.optLong("size")) }
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val result = runCatching {
+                        WatchMusic.fetch(app, files) { i, n, name, fraction ->
+                            send("musicProgress") { put("i", i); put("n", n); put("name", name); put("f", fraction) }
+                        }
+                    }
+                    send("musicDone") {
+                        put("ok", result.isSuccess)
+                        result.getOrNull()?.let { put("count", it) }
+                        result.exceptionOrNull()?.let { put("error", it.message ?: "The watch couldn't get the songs.") }
+                    }
+                }
+            }
             "restore" -> {
                 Backup.markAsked(app)
                 json.optJSONObject("prefs")?.let { saved ->
@@ -369,6 +474,8 @@ object PhoneLink {
                 DoNotDisturb.set(app, json.getBoolean("on"))
                 sendState()
             }
+            // A display or sound setting changed on the iPhone
+            "set" -> if (!WatchSettings.apply(app, json.getString("k"), json)) sendState()
             "weather" -> {
                 _weather.value = Weather.parse(json)
                 prefs.edit().putString(KEY_WEATHER, json.toString()).apply()
@@ -382,13 +489,20 @@ object PhoneLink {
                 _agenda.value = Agenda.parse(json)
                 prefs.edit().putString(KEY_AGENDA, json.toString()).apply()
                 updateGlances()
+                // The next two weeks, for the watch's own Calendar (older iPhone apps don't send them)
+                WatchCalendar.parse(json.optJSONArray("week"))?.let { week ->
+                    thread(name = "WatchCalendar") { WatchCalendar.mirror(app, week) }
+                }
             }
             // Turned off on the iPhone: don't keep showing what it was
             "forget" -> {
                 val what = json.getString("what")
                 prefs.edit().remove(what).apply()
                 if (what == KEY_WEATHER) _weather.value = null
-                if (what == KEY_AGENDA) _agenda.value = null
+                if (what == KEY_AGENDA) {
+                    _agenda.value = null
+                    thread(name = "WatchCalendar") { WatchCalendar.mirror(app, emptyList()) }
+                }
                 if (what == KEY_VERSE) _verse.value = null
                 updateGlances()
             }

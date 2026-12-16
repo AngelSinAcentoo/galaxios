@@ -101,14 +101,24 @@ final class PhoneFinder: ObservableObject {
 
 /// Notifications from this app.
 enum Alerts {
-    static let camera = "camera", battery = "battery", goal = "goal", shared = "shared", shortcut = "shortcut"
+    static let camera = "camera", battery = "battery", goal = "goal", shared = "shared", shortcut = "shortcut",
+        leftBehind = "leftBehind"
 
-    static func show(_ id: String, title: String, text: String, sound: UNNotificationSound = .default) {
+    static func show(
+        _ id: String, title: String, text: String, sound: UNNotificationSound = .default, after seconds: Double? = nil
+    ) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = text
         content.sound = sound
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+    }
+
+    /// Takes it away, also before it shows.
+    static func cancel(_ id: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        remove(id)
     }
 
     static func remove(_ id: String) {

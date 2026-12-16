@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- BLE permissions -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -37,6 +38,42 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <!-- Voice memos, only while recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The iPhone's contacts and calendar in the watch's own apps -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Readings from Galaxios Health, which is signed with the same key -->
+    <permission
+        android:name="com.watchbridge.permission.HEALTH_READINGS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.watchbridge.permission.HEALTH_READINGS" />
+    <queries>
+        <package android:name="com.watchbridge.health" />
+        <!-- The watch's apps, for the iPhone's list -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <!-- Where a wrong time or time zone is fixed -->
+        <intent>
+            <action android:name="android.settings.DATE_SETTINGS" />
+        </intent>
+    </queries>
+    <!-- Opening screens for the iPhone, and app sizes: granted from a computer by install-watch.ps1 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Display and wake settings from the iPhone, granted from a computer by install-watch.ps1 -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <!-- Health: steps, distance, floors, sleep, and heart rate (also with the app closed) -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
@@ -433,6 +470,15 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <receiver
+            android:name=".phone.HealthSensors$ReadingReceiver"
+            android:exported="true"
+            android:permission="com.watchbridge.permission.HEALTH_READINGS">
+            <intent-filter>
+                <action android:name="com.watchbridge.action.HEALTH_READING" />
+                <action android:name="com.watchbridge.action.HEALTH_NIGHT" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -100,6 +100,54 @@ foreach ($name in 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION') {
 # Updates from the watch itself, under Settings > Updates
 & $Adb -s $watch shell cmd appops set $Package REQUEST_INSTALL_PACKAGES allow
 & $Adb -s $watch shell cmd deviceidle whitelist "+$Package"
+# The watch's display and wake settings from the iPhone, and its contacts and calendar
+& $Adb -s $watch shell cmd appops set $Package WRITE_SETTINGS allow
+# Opening screens when the iPhone asks (apps, alarms), and the size of each app
+& $Adb -s $watch shell cmd appops set $Package SYSTEM_ALERT_WINDOW allow
+& $Adb -s $watch shell cmd appops set $Package GET_USAGE_STATS allow
+& $Adb -s $watch shell "pm grant $Package android.permission.WRITE_SECURE_SETTINGS 2>/dev/null"
+foreach ($name in 'READ_CONTACTS', 'WRITE_CONTACTS', 'READ_CALENDAR', 'WRITE_CALENDAR') {
+    & $Adb -s $watch shell "pm grant $Package android.permission.$name 2>/dev/null"
+}
+
+# The time zone and clock. A watch set up without an Android phone often has the wrong zone,
+# and a wrong clock stops Google sign-in. Only the system and adb may set them, so do it here.
+$zone = $null
+try {
+    $null = [Windows.Globalization.Calendar, Windows.Globalization, ContentType = WindowsRuntime]
+    $zone = ([Windows.Globalization.Calendar]::new()).GetTimeZone()
+} catch { }
+if ($zone) {
+    $pcOffset = [int][TimeZoneInfo]::Local.GetUtcOffset([DateTime]::Now).TotalMinutes
+    $watchOffset = $null
+    if ("$(& $Adb -s $watch shell date +%z)".Trim() -match '^([+-])(\d\d)(\d\d)$') {
+        $watchOffset = ([int]$Matches[2] * 60 + [int]$Matches[3]) * $(if ($Matches[1] -eq '-') { -1 } else { 1 })
+    }
+    if ($watchOffset -ne $pcOffset) {
+        $was = "$(& $Adb -s $watch shell getprop persist.sys.timezone)".Trim()
+        Write-Host "Setting the watch's time zone to $zone, like this computer's (it was $was)."
+        & $Adb -s $watch shell "cmd alarm set-timezone $zone 2>/dev/null"
+        if ("$(& $Adb -s $watch shell getprop persist.sys.timezone)".Trim() -ne $zone) {
+            Write-Host "Could not set it. Choose $zone in the watch's Settings, under Date and time." -ForegroundColor Yellow
+        }
+    }
+}
+if ("$(& $Adb -s $watch shell settings get global auto_time)".Trim() -ne '1') {
+    Write-Host 'Turning on network time, so the watch sets its clock on Wi-Fi.'
+    & $Adb -s $watch shell settings put global auto_time 1
+}
+
+# Galaxios Health, where it was built with Samsung's SDK (health/README.md)
+$health = Join-Path $PSScriptRoot 'health\build\outputs\apk\release\health-release.apk'
+if (Test-Path $health) {
+    Write-Host 'Installing Galaxios Health.'
+    & $Adb -s $watch install -r $health
+    foreach ($name in 'BODY_SENSORS', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS') {
+        & $Adb -s $watch shell "pm grant com.watchbridge.health android.permission.$name 2>/dev/null"
+    }
+    # Overnight tracking starts and stops on time
+    & $Adb -s $watch shell "appops set com.watchbridge.health SCHEDULE_EXACT_ALARM allow"
+}
 
 & $Adb -s $watch shell am start -n "$Package/.MainActivity" | Out-Null
 Write-Host "`nInstalled. Galaxios is open on the watch: continue with step 3 in SETUP.md." -ForegroundColor Green

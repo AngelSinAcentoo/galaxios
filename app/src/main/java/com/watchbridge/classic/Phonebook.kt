@@ -75,6 +75,7 @@ class Phonebook private constructor(private val context: Context) {
             .sortedBy { it.name.lowercase() }
         writeContacts(contacts)
         _contacts.value = contacts
+        com.watchbridge.phone.WatchContacts.mirror(context, contacts, ::photoFile)
         prefs.edit().putLong(KEY_CONTACTS_SYNCED, System.currentTimeMillis()).apply()
     }
 

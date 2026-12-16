@@ -21,6 +21,11 @@ import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.call.WatchCalls
 import com.watchbridge.notification.AppNameResolver
 import com.watchbridge.notification.NotificationIcons
+import com.watchbridge.phone.PhoneLink
+import com.watchbridge.phone.WatchCalendar
+import com.watchbridge.phone.WatchContacts
+import com.watchbridge.phone.WatchSettings
+import kotlin.concurrent.thread
 import com.watchbridge.settings.SettingsManager
 import com.watchbridge.ui.components.Footnote
 import com.watchbridge.ui.components.NavigationRow
@@ -59,6 +64,25 @@ private fun MainSettings(settings: SettingsManager, onOpen: (Page) -> Unit) {
     val callPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results -> settings.setCallsOnWatch(results.values.all { it }) }
+    // The iPhone's contacts and calendar in the watch's own apps
+    var contactsOn by remember { mutableStateOf(WatchContacts.isOn(context)) }
+    var calendarOn by remember { mutableStateOf(WatchCalendar.isOn(context)) }
+    var hidesIcon by remember { mutableStateOf(WatchSettings.hidesDisconnectedIcon(context)) }
+    val contactsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        contactsOn = results.values.all { it }
+        if (contactsOn) thread { WatchContacts.setOn(context, true) }
+    }
+    val calendarLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        calendarOn = results.values.all { it }
+        if (calendarOn) {
+            WatchCalendar.setOn(context, true)
+            PhoneLink.refreshAgenda()
+        }
+    }
     val updateState by AppUpdater.state.collectAsState()
     var canInstall by remember { mutableStateOf(AppUpdater.canInstallUpdates(context)) }
     var showAdbHint by remember { mutableStateOf(false) }
@@ -98,6 +122,31 @@ private fun MainSettings(settings: SettingsManager, onOpen: (Page) -> Unit) {
         item {
             SwitchRow("iPhone on Tile", showPhoneInfo, "Its name and battery on the connection tile") {
                 settings.setShowPhoneInfo(it)
+            }
+        }
+        if (WatchSettings.canWriteSecure(context)) item {
+            SwitchRow("Hide \u201CNo Phone\u201D Icon", hidesIcon, "Samsung shows it without an Android phone") { on ->
+                hidesIcon = on
+                WatchSettings.setHidesDisconnectedIcon(context, on)
+            }
+        }
+        item {
+            SwitchRow("Contacts on Watch", contactsOn, "Your iPhone's contacts in the watch's Contacts and Phone") { on ->
+                if (on && !WatchContacts.isAllowed(context)) contactsLauncher.launch(WatchContacts.permissions)
+                else {
+                    contactsOn = on
+                    thread { WatchContacts.setOn(context, on) }
+                }
+            }
+        }
+        item {
+            SwitchRow("Calendar on Watch", calendarOn, "Your iPhone's next two weeks in the watch's Calendar") { on ->
+                if (on && !WatchCalendar.isAllowed(context)) calendarLauncher.launch(WatchCalendar.permissions)
+                else {
+                    calendarOn = on
+                    thread { WatchCalendar.setOn(context, on) }
+                    if (on) PhoneLink.refreshAgenda()
+                }
             }
         }
 
