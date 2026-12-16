@@ -34,6 +34,15 @@
                                         },
                      "versions":  [
                                       {
+                                          "version":  "1.5.1",
+                                          "buildVersion":  "1",
+                                          "date":  "2026-12-16",
+                                          "localizedDescription":  "Notifications and calls come back when the watch kept showing Connecting while the iPhone said Connected. Each call\u0027s timer now starts at zero instead of adding up the earlier calls. New: run your iPhone shortcuts from the watch; choose them under Watch \u003e Shortcuts on Watch on the iPhone.",
+                                          "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.5.1/Galaxios.ipa",
+                                          "size":  1408793,
+                                          "minOSVersion":  "17.0"
+                                      },
+                                      {
                                           "version":  "1.5.0",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-14",
