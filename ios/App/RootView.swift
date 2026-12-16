@@ -64,8 +64,11 @@ struct ControlsView: View {
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
                     }
-                    NavigationLink { MeasureView(readings: companion.readings) } label: {
-                        IconLabel("Measure on Watch", symbol: "heart.text.square.fill", color: .pink)
+                    // Only with Galaxios Health on the watch, which isn't in the public release
+                    if companion.hasHealthApp || !companion.readings.history.isEmpty {
+                        NavigationLink { MeasureView(readings: companion.readings) } label: {
+                            IconLabel("Measure on Watch", symbol: "heart.text.square.fill", color: .pink)
+                        }
                     }
                     NavigationLink { WatchDisplayView() } label: {
                         IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
