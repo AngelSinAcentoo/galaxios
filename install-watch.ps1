@@ -102,6 +102,9 @@ foreach ($name in 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION') {
 & $Adb -s $watch shell cmd deviceidle whitelist "+$Package"
 # The watch's display and wake settings from the iPhone, and its contacts and calendar
 & $Adb -s $watch shell cmd appops set $Package WRITE_SETTINGS allow
+# Opening screens when the iPhone asks (apps, alarms), and the size of each app
+& $Adb -s $watch shell cmd appops set $Package SYSTEM_ALERT_WINDOW allow
+& $Adb -s $watch shell cmd appops set $Package GET_USAGE_STATS allow
 & $Adb -s $watch shell "pm grant $Package android.permission.WRITE_SECURE_SETTINGS 2>/dev/null"
 foreach ($name in 'READ_CONTACTS', 'WRITE_CONTACTS', 'READ_CALENDAR', 'WRITE_CALENDAR') {
     & $Adb -s $watch shell "pm grant $Package android.permission.$name 2>/dev/null"

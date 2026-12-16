@@ -153,6 +153,23 @@ object PhoneLink {
         )
         // Display settings changed on the watch, or from the iPhone: tell the iPhone what they are now
         WatchSettings.watch(app) { sendState() }
+        WatchAlarms.watch(app) { sendState() }
+        WatchApps.watch(app) { if (appsWanted) sendApps(icons = false) }
+    }
+
+    /** The iPhone has the apps page open, or did this session. */
+    @Volatile private var appsWanted = false
+
+    private fun sendApps(icons: Boolean) {
+        if (!connected.value) return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val list = WatchApps.list(app)
+            send("apps") { list.keys().forEach { put(it, list.get(it)) } }
+            if (icons) {
+                val names = (0 until list.getJSONArray("apps").length()).map { list.getJSONArray("apps").getJSONObject(it).getString("p") }
+                WatchApps.icons(app, names).forEach { batch -> send("appIcons") { put("icons", batch.getJSONObject("icons")) } }
+            }
+        }
     }
 
     private fun <T> saved(key: String, parse: (JSONObject) -> T): T? = prefs.getString(key, null)?.let {
@@ -289,6 +306,7 @@ object PhoneLink {
             put("dndAllowed", allowed)
             WatchSettings.fill(app, this)
             HealthSensors.fill(app, this)
+            WatchAlarms.fill(app, this)
         }
     }
 
@@ -408,6 +426,14 @@ object PhoneLink {
                 put("ok", HealthSensors.startFromPhone(app, json.getString("kind"), json.optInt("minutes")))
             }
             "night" -> HealthSensors.setNight(app, json)
+            "apps?" -> {
+                appsWanted = true
+                sendApps(icons = json.optBoolean("icons", true))
+            }
+            "openApp" -> send("done") { put("what", "openApp"); put("ok", WatchApps.open(app, json.getString("p"))) }
+            "uninstall" -> send("done") { put("what", "uninstall"); put("ok", WatchApps.uninstall(app, json.getString("p"))) }
+            "alarm" -> send("done") { put("what", "alarm"); put("ok", WatchAlarms.set(app, json)) }
+            "alarms" -> send("done") { put("what", "alarms"); put("ok", WatchAlarms.show(app)) }
             "restore" -> {
                 Backup.markAsked(app)
                 json.optJSONObject("prefs")?.let { saved ->
