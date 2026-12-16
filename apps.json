@@ -34,6 +34,15 @@
                                         },
                      "versions":  [
                                       {
+                                          "version":  "1.5.2",
+                                          "buildVersion":  "1",
+                                          "date":  "2026-12-16",
+                                          "localizedDescription":  "Fewer missed notifications on the watch: those that arrive while it\u0027s disconnected now show up when it reconnects, and during Do Not Disturb they wait quietly instead of being dropped. Notifications that are silent on the iPhone stay off unless you turn on Show Silent Ones (they then come without vibrating). Only the watch app changed.",
+                                          "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.5.2/Galaxios.ipa",
+                                          "size":  1408789,
+                                          "minOSVersion":  "17.0"
+                                      },
+                                      {
                                           "version":  "1.5.1",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-16",
