@@ -61,6 +61,10 @@
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
+        <!-- Where a wrong time or time zone is fixed -->
+        <intent>
+            <action android:name="android.settings.DATE_SETTINGS" />
+        </intent>
     </queries>
     <!-- Opening screens for the iPhone, and app sizes: granted from a computer by install-watch.ps1 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

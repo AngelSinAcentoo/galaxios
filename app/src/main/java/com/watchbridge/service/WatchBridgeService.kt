@@ -414,6 +414,10 @@ class WatchBridgeService : Service() {
         serviceScope.launch {
             connMgr.phoneDeviceName.collect { ConnectionTileService.requestUpdate(this@WatchBridgeService) }
         }
+        // Say when the watch's clock or time zone doesn't match the iPhone's
+        serviceScope.launch {
+            connMgr.phoneTime.collect { com.watchbridge.phone.WatchClock.update(this@WatchBridgeService, it) }
+        }
 
         // Refresh the media tile when what it shows changes (not on every position tick)
         serviceScope.launch {
