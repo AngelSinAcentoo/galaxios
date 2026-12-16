@@ -68,7 +68,7 @@ enum EcgPDF {
             }
             UIColor.black.setStroke()
             path.lineWidth = 0.7
-            path.lineJoin = .round
+            path.lineJoinStyle = .round
             path.stroke()
             "\(strip * 10)–\((strip + 1) * 10) s".draw(at: CGPoint(x: box.minX, y: box.maxY + 2), withAttributes: body)
         }
