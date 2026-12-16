@@ -100,8 +100,6 @@ class NotificationRenderer(
      * user know something arrived.
      */
     fun showUnavailableNotification(event: AncsNotificationEvent) {
-        if (event.isSilent) return
-
         synchronized(lock) {
             // Real content made it after all (e.g. a late response): keep it
             val uid = event.notificationUid
@@ -110,6 +108,7 @@ class NotificationRenderer(
             val builder = NotificationCompat.Builder(context, channelFor(event.categoryId))
                 .setSmallIcon(NotificationIcons.iconForCategory(event.categoryId))
                 .setContentTitle(event.categoryName)
+                .setSilent(event.isSilent)
                 .setContentText("Open your phone to read it")
                 .setAutoCancel(true)
 
@@ -199,6 +198,8 @@ class NotificationRenderer(
             .setAutoCancel(true)
             .setWhen(attrs.timestampMillis ?: System.currentTimeMillis())
             .setShowWhen(true)
+            // Quiet on the iPhone, quiet on the watch
+            .setSilent(event.isSilent)
 
         // The small icon has to stay a monochrome silhouette (the system tints it),
         // so the iPhone app's real, full-color icon goes in the large icon slot.
@@ -261,7 +262,7 @@ class NotificationRenderer(
 
         // The conversation card replaces this message's own card, if it had one
         notificationManager.cancel(uidToNotifId(uid))
-        postConversation(conversation, alert = true)
+        postConversation(conversation, alert = !event.isSilent)
         group.members += conversation.notifId
         Log.d(TAG, "Added uid=$uid to conversation ${conversation.key} (${conversation.messages.size} messages)")
     }
@@ -307,6 +308,7 @@ class NotificationRenderer(
             .setAutoCancel(true)
             // Re-posting after a message was removed on the iPhone shouldn't buzz again
             .setOnlyAlertOnce(!alert)
+            .setSilent(!alert)
             // Swiping the conversation away clears all its messages on the iPhone
             .setDeleteIntent(
                 createActionIntent(notifId, "dismiss", allUids, AncsConstants.ACTION_NEGATIVE)

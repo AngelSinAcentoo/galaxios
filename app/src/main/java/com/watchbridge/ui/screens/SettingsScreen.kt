@@ -188,13 +188,13 @@ private fun NotificationSettings(settings: SettingsManager, onApps: () -> Unit) 
             SwitchRow("Vibration", vibration, "Calls always vibrate") { settings.setVibrationEnabled(it) }
         }
         item {
-            SwitchRow("Respect Do Not Disturb", respectDnd, "Only calls come through") { settings.setRespectDnd(it) }
+            SwitchRow("Respect Do Not Disturb", respectDnd, "Only calls ring; the rest wait quietly") { settings.setRespectDnd(it) }
         }
         item {
-            SwitchRow("Show Silent Ones", showSilent) { settings.setShowSilent(it) }
+            SwitchRow("Show Silent Ones", showSilent, "Muted on the iPhone; no vibration") { settings.setShowSilent(it) }
         }
         item {
-            SwitchRow("Show Earlier Ones", showPreExisting, "From before the watch connected") {
+            SwitchRow("Show Earlier Ones", showPreExisting, "All on the iPhone, not only those that came while away") {
                 settings.setShowPreExisting(it)
             }
         }

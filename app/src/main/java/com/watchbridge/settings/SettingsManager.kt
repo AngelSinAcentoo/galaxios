@@ -46,6 +46,7 @@ class SettingsManager(context: Context) {
     private val _showPreExisting = MutableStateFlow(prefs.getBoolean(KEY_SHOW_PRE_EXISTING, false))
     val showPreExisting: StateFlow<Boolean> = _showPreExisting.asStateFlow()
 
+    // Off unless chosen: what made no sound on the iPhone. When on, they come without vibrating.
     private val _showSilent = MutableStateFlow(prefs.getBoolean(KEY_SHOW_SILENT, false))
     val showSilent: StateFlow<Boolean> = _showSilent.asStateFlow()
 
