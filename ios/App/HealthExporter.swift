@@ -40,7 +40,7 @@ final class HealthExporter: ObservableObject {
     /// What Galaxios Health measures with Samsung's sensors.
     private static let readings: Set<HKSampleType> = [
         HKQuantityType(.oxygenSaturation), HKQuantityType(.heartRateVariabilitySDNN),
-        HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass)
+        HKQuantityType(.bodyFatPercentage), HKQuantityType(.leanBodyMass), HKCategoryType(.mindfulSession)
     ]
 
     private static let shared = Set(types.values).union([HKWorkoutType.workoutType(), HKSeriesType.workoutRoute()])
@@ -56,7 +56,8 @@ final class HealthExporter: ObservableObject {
     var shouldAskAgain: Bool {
         state != .off && state != .unavailable
             && (store.authorizationStatus(for: HKWorkoutType.workoutType()) == .notDetermined
-                || store.authorizationStatus(for: HKQuantityType(.oxygenSaturation)) == .notDetermined)
+                || store.authorizationStatus(for: HKQuantityType(.oxygenSaturation)) == .notDetermined
+                || store.authorizationStatus(for: HKCategoryType(.mindfulSession)) == .notDetermined)
     }
 
     func turnOn() async {
@@ -117,17 +118,29 @@ final class HealthExporter: ObservableObject {
             name: "Galaxy Watch", manufacturer: "Samsung", model: watch, hardwareVersion: nil,
             firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil
         )
-        func sample(_ type: HKQuantityTypeIdentifier, _ unit: HKUnit, _ value: Double?) -> HKQuantitySample? {
+        func sample(
+            _ type: HKQuantityTypeIdentifier, _ unit: HKUnit, _ value: Double?, at: Date? = nil, part: String = ""
+        ) -> HKSample? {
             let quantityType = HKQuantityType(type)
             guard let value, store.authorizationStatus(for: quantityType) == .sharingAuthorized else { return nil }
             return HKQuantitySample(
                 type: quantityType, quantity: HKQuantity(unit: unit, doubleValue: value),
-                start: reading.date, end: reading.date, device: device,
-                metadata: [HKMetadataKeySyncIdentifier: "watchbridge-\(reading.id)-\(type.rawValue)", HKMetadataKeySyncVersion: 1]
+                start: at ?? reading.date, end: at ?? reading.date, device: device,
+                metadata: [HKMetadataKeySyncIdentifier: "watchbridge-\(reading.id)\(part)-\(type.rawValue)", HKMetadataKeySyncVersion: 1]
+            )
+        }
+        func mindful() -> HKSample? {
+            let type = HKCategoryType(.mindfulSession)
+            guard store.authorizationStatus(for: type) == .sharingAuthorized else { return nil }
+            let start = reading.value("start").map { Date(timeIntervalSince1970: $0) }
+                ?? reading.date.addingTimeInterval(-60 * (reading.value("minutes") ?? 1))
+            return HKCategorySample(
+                type: type, value: HKCategoryValue.notApplicable.rawValue, start: start, end: reading.date, device: device,
+                metadata: [HKMetadataKeySyncIdentifier: "watchbridge-\(reading.id)", HKMetadataKeySyncVersion: 1]
             )
         }
         let bpm = HKUnit.count().unitDivided(by: .minute())
-        let samples: [HKQuantitySample?] = switch reading.kind {
+        let samples: [HKSample?] = switch reading.kind {
         case .heart: [sample(.heartRate, bpm, reading.value("hr"))]
         case .oxygen: [sample(.oxygenSaturation, .percent(), reading.value("spo2").map { $0 / 100 }),
                        sample(.heartRate, bpm, reading.value("hr"))]
@@ -135,8 +148,17 @@ final class HealthExporter: ObservableObject {
                     sample(.heartRate, bpm, reading.value("hr"))]
         case .body: [sample(.bodyFatPercentage, .percent(), reading.value("fat").map { $0 / 100 }),
                      sample(.leanBodyMass, .gramUnit(with: .kilo), reading.value("lean"))]
-        // Apple Health has no place for skin temperature: it stays in Galaxios
-        case .skin: []
+        case .breathe: [mindful(), sample(.heartRate, bpm, reading.value("hr"))]
+        // Every five still minutes of the night, as Apple Watch does it
+        case .night: (reading.windows ?? []).map { window in
+            window.count >= 2
+                ? sample(.heartRateVariabilitySDNN, .secondUnit(with: .milli), window[1],
+                         at: Date(timeIntervalSince1970: window[0]), part: "-\(Int(window[0]))")
+                : nil
+        }
+        case .ecg: [sample(.heartRate, bpm, reading.value("hr"))]
+        // Apple Health has no place for skin temperature or sweat loss: they stay in Galaxios
+        case .skin, .sweat: []
         }
         let ready = samples.compactMap { $0 }
         guard !ready.isEmpty else { return true }
