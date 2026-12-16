@@ -141,10 +141,10 @@ private fun Kind.color(): Color = when (this) {
 }
 
 private fun Kind.how(): String = when (this) {
-    Kind.HEART -> "Keep still for 15 seconds."
+    Kind.HEART -> "Keep still until it finds your pulse, about 20 seconds."
     Kind.OXYGEN -> "Rest your arm on a table, with the watch snug above the wrist bone, and keep still for 30 seconds."
     Kind.SKIN -> "Wear the watch snugly for a few seconds."
-    Kind.HRV -> "Sit still and breathe normally for a minute."
+    Kind.HRV -> "Sit still and breathe normally. It measures for a minute once it finds your pulse."
     Kind.BODY -> "Hold your arms away from your body, and touch the two keys with your middle and ring fingers until it's done."
 }
 

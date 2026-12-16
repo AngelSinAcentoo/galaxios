@@ -30,9 +30,9 @@ sealed interface Measuring {
 }
 
 enum class Kind(val title: String, val seconds: Int) {
-    HEART("Heart Rate", 15),
+    HEART("Heart Rate", 20),
     OXYGEN("Blood Oxygen", 30),
-    SKIN("Skin Temperature", 15),
+    SKIN("Skin Temperature", 10),
     HRV("Stress and HRV", 60),
     BODY("Body Composition", 30)
 }
@@ -89,8 +89,13 @@ class Sensors(private val context: Context) {
 
     fun measure(kind: Kind, profile: Profile?): Flow<Measuring> = callbackFlow {
         val started = System.currentTimeMillis()
-        fun progress() = ((System.currentTimeMillis() - started) / (kind.seconds * 1000f)).coerceIn(0f, 0.99f)
-        var hint: String? = null
+        // The pulse takes 5 to 20 seconds to lock on: HRV's minute counts from then
+        var locked = 0L
+        fun progress(): Float {
+            val from = if (kind == Kind.HRV) locked.takeIf { it > 0 } ?: return 0f else started
+            return ((System.currentTimeMillis() - from) / (kind.seconds * 1000f)).coerceIn(0f, 0.99f)
+        }
+        var hint: String? = if (kind == Kind.HEART || kind == Kind.HRV) "Finding your pulse…" else null
 
         val service = try {
             service()
@@ -126,11 +131,13 @@ class Sensors(private val context: Context) {
         val temperatures = mutableListOf<Pair<Float, Float>>()
 
         fun finish(values: Map<String, Number>) {
+            Log.i(TAG, "$kind: $values")
             trySend(Measuring.Done(Reading(kind, System.currentTimeMillis(), values)))
             close()
         }
 
         fun fail(message: String) {
+            Log.i(TAG, "$kind failed: $message")
             trySend(Measuring.Failed(message))
             close()
         }
@@ -143,6 +150,7 @@ class Sensors(private val context: Context) {
                         if (spo2 in 70..100) finish(buildMap {
                             put("spo2", spo2)
                             point.value(ValueKey.SpO2Set.HEART_RATE)?.takeIf { it in 30..220 }?.let { put("hr", it) }
+                            point.value(ValueKey.SpO2Set.ACCURACY_FLAG)?.let { put("accuracy", it) }
                         }) else fail("That didn't give a clear reading. Try again")
                     }
                     -4 -> hint = "Keep your arm still"
@@ -160,7 +168,14 @@ class Sensors(private val context: Context) {
                     val states = point.value(ValueKey.HeartRateSet.IBI_STATUS_LIST).orEmpty()
                     ibis.forEachIndexed { i, ibi -> if (states.getOrNull(i) == 0 && ibi in 300..2000) beats += ibi }
                     when (point.value(ValueKey.HeartRateSet.HEART_RATE_STATUS)) {
-                        1 -> { point.value(ValueKey.HeartRateSet.HEART_RATE)?.let { rates += it }; hint = null }
+                        1 -> {
+                            point.value(ValueKey.HeartRateSet.HEART_RATE)?.takeIf { it in 30..220 }?.let { rates += it }
+                            if (locked == 0L) {
+                                locked = System.currentTimeMillis()
+                                beats.clear()   // those before the lock are mostly noise
+                            }
+                            hint = null
+                        }
                         -2, -8, -10 -> hint = "Keep still, with your arm resting"
                         -3 -> hint = "Put the watch on"
                         else -> {}
@@ -206,18 +221,22 @@ class Sensors(private val context: Context) {
                 delay(500)
                 val elapsed = (System.currentTimeMillis() - started) / 1000
                 when {
-                    kind == Kind.SKIN && temperatures.size >= 5 && elapsed >= 8 -> {
-                        val recent = temperatures.takeLast(5)
+                    // One value every 5 seconds: the second is steadier than the first
+                    kind == Kind.SKIN && (temperatures.size >= 2 || temperatures.size == 1 && elapsed >= 12) -> {
+                        val recent = temperatures.takeLast(2)
                         finish(buildMap {
                             put("temp", recent.map { it.first }.average().toFloat().round1())
                             recent.map { it.second }.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }
                                 ?.let { put("ambient", it.average().toFloat().round1()) }
                         })
                     }
-                    kind == Kind.HEART && elapsed >= kind.seconds ->
-                        if (rates.size < 5) fail("The watch couldn't find your pulse. Wear it snugly and keep still")
-                        else finish(mapOf("hr" to rates.takeLast(10).average().roundToInt()))
-                    kind == Kind.HRV && elapsed >= kind.seconds -> {
+                    kind == Kind.HEART && rates.size >= 6 ->
+                        finish(mapOf("hr" to rates.takeLast(4).average().roundToInt()))
+                    kind == Kind.HEART && elapsed >= 40 ->
+                        fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
+                    kind == Kind.HRV && locked == 0L && elapsed >= 40 ->
+                        fail("The watch couldn't find your pulse. Wear it snugly above the wrist bone and keep still")
+                    kind == Kind.HRV && locked > 0 && System.currentTimeMillis() - locked >= kind.seconds * 1000L -> {
                         val clean = steady(beats)
                         if (clean.size < 30) fail("The watch couldn't count enough beats. Sit still and try again")
                         else finish(buildMap {
@@ -227,7 +246,7 @@ class Sensors(private val context: Context) {
                             put("beats", clean.size)
                         })
                     }
-                    elapsed >= kind.seconds + 20 -> fail(
+                    kind != Kind.HRV && kind != Kind.HEART && elapsed >= kind.seconds + 20 -> fail(
                         if (kind == Kind.SKIN) "The watch couldn't read your skin temperature. Wear it snugly and try again"
                         else "It took too long. Try again"
                     )

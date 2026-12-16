@@ -29,10 +29,10 @@ struct WatchReading: Identifiable, Codable, Equatable {
         /// What to do on the watch while it measures.
         var how: String {
             switch self {
-            case .heart: "Keep still for 15 seconds."
+            case .heart: "Keep still until it finds your pulse, about 20 seconds."
             case .oxygen: "Rest your arm on a table and keep still for 30 seconds."
             case .skin: "Wear the watch snugly for a few seconds."
-            case .hrv: "Sit still and breathe normally for a minute."
+            case .hrv: "Sit still and breathe normally. It measures for a minute once it finds your pulse."
             case .body: "Touch the watch's two keys with your middle and ring fingers, arms away from your body."
             }
         }
