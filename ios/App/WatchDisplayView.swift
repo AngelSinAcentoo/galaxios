@@ -75,13 +75,16 @@ struct WatchDisplayView: View {
                 if let touch = display.bool("touch") {
                     Toggle("Touch Sensitivity", isOn: bool("touch", touch))
                 }
+                if let noIcon = display.bool("noIcon") {
+                    Toggle("Hide \u{201C}No Phone\u{201D} Icon", isOn: bool("noIcon", noIcon))
+                }
             } header: {
                 Text("Screen")
             } footer: {
                 if display.bool("aod") == nil, display.int("bright") != nil || display.string("ring") != nil {
                     Text("To change Always On Display and wake from here, run install-watch.ps1 once more with the watch on Wi-Fi debugging.")
-                } else if display.bool("touch") != nil {
-                    Text("Touch Sensitivity makes the screen work with gloves.")
+                } else {
+                    Text("Touch Sensitivity makes the screen work with gloves. The \u{201C}No Phone\u{201D} icon is Samsung's: it shows when the watch has no Android phone, even while the iPhone is connected.")
                 }
             }
 

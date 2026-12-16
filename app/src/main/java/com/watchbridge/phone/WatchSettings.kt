@@ -29,6 +29,45 @@ object WatchSettings {
     private const val RAISE_TO_WAKE = "ambient_tilt_to_wake"
     private const val TOUCH_TO_WAKE = "ambient_touch_to_wake"
 
+    /**
+     * What phone the watch thinks it has: 1 Android, 2 iPhone (Google's own iOS support). For
+     * anything else, Samsung's watch face leaves out its "phone disconnected" icon, which the
+     * missing Wear OS link would otherwise show all the time.
+     */
+    private const val PHONE_TYPE = "paired_device_os_type"
+    private const val PREFS = "watch_settings"
+    private const val KEY_HIDE_ICON = "hide_disconnected_icon"
+    private const val KEY_PHONE_TYPE_WAS = "phone_type_was"
+
+    fun hidesDisconnectedIcon(context: Context) =
+        canWriteSecure(context) && prefs(context).getBoolean(KEY_HIDE_ICON, true)
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun setHidesDisconnectedIcon(context: Context, hide: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HIDE_ICON, hide).apply()
+        if (hide) keepIconHidden(context) else restorePhoneType(context)
+    }
+
+    /** At start, and whenever something sets the phone type back. */
+    fun keepIconHidden(context: Context) {
+        if (!hidesDisconnectedIcon(context)) return
+        runCatching {
+            val resolver = context.contentResolver
+            val now = Settings.Global.getInt(resolver, PHONE_TYPE, 0)
+            if (now == 1 || now == 2) {
+                prefs(context).edit().putInt(KEY_PHONE_TYPE_WAS, now).apply()
+                Settings.Global.putInt(resolver, PHONE_TYPE, 0)
+                Log.i(TAG, "Phone type $now -> 0: no phone-disconnected icon")
+            }
+        }.onFailure { Log.w(TAG, "Couldn't change the phone type", it) }
+    }
+
+    private fun restorePhoneType(context: Context) = runCatching {
+        val was = prefs(context).getInt(KEY_PHONE_TYPE_WAS, 1)
+        Settings.Global.putInt(context.contentResolver, PHONE_TYPE, was)
+    }
+
     /** The screen timeouts the watch's own Settings offers, in seconds. */
     val timeouts = listOf(15, 30, 60, 120, 300, 600)
 
@@ -52,6 +91,7 @@ object WatchSettings {
                 values.put("aod", Settings.Global.getInt(resolver, ALWAYS_ON, 0) == 1)
                 values.put("raise", Settings.Global.getInt(resolver, RAISE_TO_WAKE, 1) == 1)
                 values.put("tap", Settings.Global.getInt(resolver, TOUCH_TO_WAKE, 1) == 1)
+                values.put("noIcon", hidesDisconnectedIcon(context))
             }
             val audio = context.getSystemService(AudioManager::class.java)
             values.put("ring", when (audio.ringerMode) {
@@ -77,6 +117,7 @@ object WatchSettings {
             "aod" -> global(ALWAYS_ON, json.getBoolean("v"))
             "raise" -> global(RAISE_TO_WAKE, json.getBoolean("v"))
             "tap" -> global(TOUCH_TO_WAKE, json.getBoolean("v"))
+            "noIcon" -> canWriteSecure(context).also { if (it) setHidesDisconnectedIcon(context, json.getBoolean("v")) }
             "ring" -> {
                 val audio = context.getSystemService(AudioManager::class.java)
                 audio.ringerMode = when (json.getString("v")) {
@@ -102,5 +143,12 @@ object WatchSettings {
         listOf(ALWAYS_ON, RAISE_TO_WAKE, TOUCH_TO_WAKE).forEach {
             resolver.registerContentObserver(Settings.Global.getUriFor(it), false, observer)
         }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(PHONE_TYPE), false,
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) = keepIconHidden(context)
+            }
+        )
+        keepIconHidden(context)
     }
 }

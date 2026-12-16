@@ -24,6 +24,7 @@ import com.watchbridge.notification.NotificationIcons
 import com.watchbridge.phone.PhoneLink
 import com.watchbridge.phone.WatchCalendar
 import com.watchbridge.phone.WatchContacts
+import com.watchbridge.phone.WatchSettings
 import kotlin.concurrent.thread
 import com.watchbridge.settings.SettingsManager
 import com.watchbridge.ui.components.Footnote
@@ -66,6 +67,7 @@ private fun MainSettings(settings: SettingsManager, onOpen: (Page) -> Unit) {
     // The iPhone's contacts and calendar in the watch's own apps
     var contactsOn by remember { mutableStateOf(WatchContacts.isOn(context)) }
     var calendarOn by remember { mutableStateOf(WatchCalendar.isOn(context)) }
+    var hidesIcon by remember { mutableStateOf(WatchSettings.hidesDisconnectedIcon(context)) }
     val contactsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
@@ -120,6 +122,12 @@ private fun MainSettings(settings: SettingsManager, onOpen: (Page) -> Unit) {
         item {
             SwitchRow("iPhone on Tile", showPhoneInfo, "Its name and battery on the connection tile") {
                 settings.setShowPhoneInfo(it)
+            }
+        }
+        if (WatchSettings.canWriteSecure(context)) item {
+            SwitchRow("Hide \u201CNo Phone\u201D Icon", hidesIcon, "Samsung shows it without an Android phone") { on ->
+                hidesIcon = on
+                WatchSettings.setHidesDisconnectedIcon(context, on)
             }
         }
         item {
