@@ -37,7 +37,7 @@
                                           "version":  "1.5.1",
                                           "buildVersion":  "1",
                                           "date":  "2026-12-16",
-                                          "localizedDescription":  "Notifications and calls come back when the watch kept showing Connecting while the iPhone said Connected. Each call\u0027s timer now starts at zero instead of adding up the earlier calls. New: run your iPhone shortcuts from the watch; choose them under Watch \u003e Shortcuts on Watch on the iPhone.",
+                                          "localizedDescription":  "Fewer missed notifications on the watch: those that arrive while it\u0027s disconnected now show up when it reconnects, and during Do Not Disturb they wait quietly instead of being dropped. Notifications that are silent on the iPhone stay off unless you turn on Show Silent Ones (they then come without vibrating). Only the watch app changed.",
                                           "downloadURL":  "https://github.com/sherifrahim/galaxios/releases/download/v1.5.1/Galaxios.ipa",
                                           "size":  1408793,
                                           "minOSVersion":  "17.0"
