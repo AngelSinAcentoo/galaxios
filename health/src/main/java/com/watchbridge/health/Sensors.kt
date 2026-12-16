@@ -130,13 +130,19 @@ class Sensors(private val context: Context) {
         val rates = mutableListOf<Int>()
         val temperatures = mutableListOf<Pair<Float, Float>>()
 
+        var ended = false
+
         fun finish(values: Map<String, Number>) {
+            if (ended) return
+            ended = true
             Log.i(TAG, "$kind: $values")
             trySend(Measuring.Done(Reading(kind, System.currentTimeMillis(), values)))
             close()
         }
 
         fun fail(message: String) {
+            if (ended) return
+            ended = true
             Log.i(TAG, "$kind failed: $message")
             trySend(Measuring.Failed(message))
             close()
