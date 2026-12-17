@@ -46,6 +46,7 @@ gh release create "v$version" Galaxios.apk Galaxios.ipa --repo $Repo --title "Ga
 Stop-IfFailed 'The release could not be made.'
 git add apps.json
 git commit -m "Offer Galaxios $version"
-git push
+# Quietly: Windows PowerShell takes git's progress messages for errors
+git push --quiet
 Stop-IfFailed 'The release is there, but apps.json was not pushed.'
 Write-Host "`nGalaxios $version is out." -ForegroundColor Green
