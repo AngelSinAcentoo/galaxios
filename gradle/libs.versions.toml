@@ -19,6 +19,7 @@ complications = "1.2.1"
 guava = "32.0.1-android"
 junit = "4.13.2"
 json = "20240303"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -67,6 +68,7 @@ wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version.ref = "
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 json = { group = "org.json", name = "json", version.ref = "json" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }

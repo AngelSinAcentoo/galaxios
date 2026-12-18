@@ -199,6 +199,8 @@ class NotificationRenderer(
             .setAutoCancel(true)
             .setWhen(attrs.timestampMillis ?: System.currentTimeMillis())
             .setShowWhen(true)
+            // Delivered quietly on the iPhone: quiet here too
+            .setSilent(event.isSilent)
 
         // The small icon has to stay a monochrome silhouette (the system tints it),
         // so the iPhone app's real, full-color icon goes in the large icon slot.
@@ -307,6 +309,7 @@ class NotificationRenderer(
             .setAutoCancel(true)
             // Re-posting after a message was removed on the iPhone shouldn't buzz again
             .setOnlyAlertOnce(!alert)
+            .setSilent(conversation.latestEvent.isSilent)
             // Swiping the conversation away clears all its messages on the iPhone
             .setDeleteIntent(
                 createActionIntent(notifId, "dismiss", allUids, AncsConstants.ACTION_NEGATIVE)

@@ -1,5 +1,15 @@
 # Dónde quedamos
 
+## 2026-12-18
+
+**Notificaciones silenciosas sin vibración.** Worktree `..\galaxios-worktrees\silenciosas`, rama `feat/silenciosas-sin-vibrar`, base `c953921` de `integracion`. Sin integrar ni publicar.
+
+- Con «Show Silent Ones» encendido, las notificaciones silenciosas del iPhone aparecen en el reloj sin vibrar (`docs/CASOS.md`, §2). Con el ajuste apagado, como viene de fábrica, siguen sin aparecer.
+- Se agregó Robolectric, solo para pruebas.
+- Evidencia: 56 pruebas del reloj en verde y APK release compilado en esta PC. No se instaló en el Watch8.
+- Siguiente acción: con el iPhone emparejado, encender «Show Silent Ones» y comprobar en qué casos iOS manda la señal silenciosa: app sin sonido, chat silenciado, entrega en resumen y modo silencio del iPhone.
+- OneDrive puede convertir archivos del worktree en archivos de la nube, y Gradle falla con `not a regular file`. Se resolvió compilando una copia del worktree en `%LOCALAPPDATA%\galaxios-build\silenciosas-src`.
+
 ## 2026-12-15
 
 **Integrado en `integracion` (local, sin publicar).**
