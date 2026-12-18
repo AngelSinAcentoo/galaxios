@@ -1,6 +1,5 @@
 package com.watchbridge.tile
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -63,15 +62,8 @@ class ConnectionTileService : GlanceTile() {
     /** It may have been plugged in since the iPhone last said something. */
     override fun onTileEnterEvent(requestParams: EventBuilders.TileEnterEvent) = PhoneLink.askBattery()
 
-    /** As on the watch's Bluetooth, or what the phone calls itself. */
-    @SuppressLint("MissingPermission")
-    private fun phoneName(): String {
-        // Paired devices can't be listed without the Bluetooth permission
-        val bluetoothName = runCatching {
-            BondManager(this).getBondedDevice()?.let { it.alias ?: it.name }
-        }.getOrNull()?.trim()?.ifEmpty { null }
-        return bluetoothName ?: WatchBridgeService.connectionManager?.phoneDeviceName?.value ?: "iPhone"
-    }
+    private fun phoneName(): String =
+        BondManager(this).phoneName(WatchBridgeService.connectionManager?.phoneDeviceName?.value)
 
     private fun currentStatus(): Status {
         if (PhoneSwitch.isAndroid(this)) return Status(

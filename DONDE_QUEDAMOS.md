@@ -10,6 +10,14 @@
 - Siguiente acción: con el iPhone emparejado, encender «Show Silent Ones» y comprobar en qué casos iOS manda la señal silenciosa: app sin sonido, chat silenciado, entrega en resumen y modo silencio del iPhone.
 - OneDrive puede convertir archivos del worktree en archivos de la nube, y Gradle falla con `not a regular file`. Se resolvió compilando una copia del worktree en `%LOCALAPPDATA%\galaxios-build\silenciosas-src`.
 
+**Nombre y foto del iPhone en el inicio del reloj.** Worktree `..\galaxios-worktrees\nombre-foto`, rama `feat/nombre-y-foto`, base `7dbcb66` de `feat/silenciosas-sin-vibrar` (incluye el cambio anterior). Sin integrar ni publicar.
+
+- La cabecera muestra el nombre del iPhone en lugar de «iPhone», con la misma regla que ya usaba el tile: el nombre en el Bluetooth del reloj, después el que da el propio teléfono y, si no hay ninguno, «iPhone» (`BondManager.phoneName`).
+- El icono de la cabecera es ahora una foto de un iPhone 17 negro (`drawable-nodpi/iphone_17_black.png`), recortada de una foto CC0 de Wikimedia Commons. Es fija: no cambia con el modelo conectado. Es un cambio personal del fork, no va a upstream. Al usar un Android se mantiene el icono genérico.
+- El tile y la complicación conservan su icono.
+- Evidencia: 59 pruebas del reloj en verde, APK release compilado en esta PC y cabecera revisada en imágenes generadas con Robolectric. No se instaló en el Watch8.
+- Siguiente acción: instalar el APK en el Watch8 y comprobar, con el iPhone emparejado, qué nombre entrega iOS.
+
 ## 2026-12-15
 
 **Integrado en `integracion` (local, sin publicar).**

@@ -104,6 +104,15 @@ class BondManager(private val context: Context) {
     /** A phone was paired before, so reconnecting (not pairing again) is what's needed. */
     fun hasPairedPhone(): Boolean = getSavedBondedAddress() != null
 
+    /** As on the watch's Bluetooth, or [ownName], what the phone calls itself. */
+    @SuppressLint("MissingPermission")
+    fun phoneName(ownName: String?): String {
+        // Paired devices can't be listed without the Bluetooth permission
+        val bluetoothName = runCatching { getBondedDevice()?.let { it.alias ?: it.name } }
+            .getOrNull()?.trim()?.ifEmpty { null }
+        return bluetoothName ?: ownName ?: "iPhone"
+    }
+
     @SuppressLint("MissingPermission")
     fun getBondedDevice(): BluetoothDevice? {
         val address = getSavedBondedAddress() ?: return null

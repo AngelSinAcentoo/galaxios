@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,6 +89,9 @@ fun HomeScreen(
     val state by (WatchBridgeService.stateMachine?.state ?: notStarted).collectAsState()
     val unknown = remember { MutableStateFlow<PhoneBattery?>(null) }
     val battery by (WatchBridgeService.connectionManager?.phoneBattery ?: unknown).collectAsState()
+    val noName = remember { MutableStateFlow<String?>(null) }
+    val ownName by (WatchBridgeService.connectionManager?.phoneDeviceName ?: noName).collectAsState()
+    val phoneName = remember(state, ownName) { BondManager(context).phoneName(ownName) }
     val weather by PhoneLink.weather.collectAsState()
     val agenda by PhoneLink.agenda.collectAsState()
     val now = System.currentTimeMillis() / 1000
@@ -100,10 +104,10 @@ fun HomeScreen(
     val goal by PhoneLink.stepGoal.collectAsState()
     fun open(activity: Class<*>) = context.startActivity(Intent(context, activity))
 
-    val status = statusOf(state, usingAndroid)
+    val status = statusOf(state, usingAndroid, phoneName)
     // Connected is the normal state: plain black. Color comes down only when something needs a look
     WatchList(null, if (state == State.READY && !usingAndroid) Color.Transparent else status.color) {
-        item { PhoneHeader(status, battery.takeIf { state == State.READY }) }
+        item { PhoneHeader(status, battery.takeIf { state == State.READY }, usingAndroid) }
 
         if (usingAndroid) {
             item { CapsuleButton("Switch to iPhone", icon = R.drawable.ic_swap) { switchToIphone(context) } }
@@ -196,7 +200,7 @@ fun HomeScreen(
 
 private class Status(val text: String, val detail: String?, val color: Color, val busy: Boolean = false)
 
-private fun statusOf(state: State, usingAndroid: Boolean): Status {
+private fun statusOf(state: State, usingAndroid: Boolean, phoneName: String): Status {
     if (usingAndroid) return Status(
         "Using Android", if (state == State.READY) "Your iPhone is quiet" else "iPhone not connected", SystemColors.Gray
     )
@@ -205,7 +209,7 @@ private fun statusOf(state: State, usingAndroid: Boolean): Status {
         State.ADVERTISING -> Status("Ready to Pair", null, SystemColors.Blue, busy = true)
         State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
             Status("Connecting…", null, SystemColors.Blue, busy = true)
-        State.READY -> Status("iPhone", "Connected", SystemColors.Green)
+        State.READY -> Status(phoneName, "Connected", SystemColors.Green)
         State.DISCONNECTED -> Status("Disconnected", null, SystemColors.Red)
         State.WAITING_TO_RECONNECT -> Status("Disconnected", "Trying again soon", SystemColors.Orange)
         State.WAITING_FOR_PHONE -> Status("Out of Reach", "Connects when it's near", SystemColors.Orange)
@@ -216,7 +220,7 @@ private fun statusOf(state: State, usingAndroid: Boolean): Status {
 
 /** The iPhone with its battery around it, like the Batteries widget of iOS. */
 @Composable
-private fun PhoneHeader(status: Status, battery: PhoneBattery?) {
+private fun PhoneHeader(status: Status, battery: PhoneBattery?, usingAndroid: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val color = when {
             battery == null -> status.color
@@ -228,9 +232,10 @@ private fun PhoneHeader(status: Status, battery: PhoneBattery?) {
             else Modifier.clearAndSetSemantics { contentDescription = battery.description },
             contentAlignment = Alignment.TopCenter
         ) {
-            Ring((battery?.level ?: 0) / 100f, color, Modifier.size(60.dp), 6.dp) {
+            Ring((battery?.level ?: 0) / 100f, color, Modifier.size(76.dp), 6.dp) {
                 if (status.busy) Spinner(size = 26.dp)
-                else Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = Color.White)
+                else if (usingAndroid) Icon(painterResource(R.drawable.ic_phone), null, Modifier.size(28.dp), tint = Color.White)
+                else Image(painterResource(R.drawable.iphone_17_black), null, Modifier.height(50.dp))
             }
             // On the ring, with the ring cut away around it
             if (battery?.isCharging == true) Box(
@@ -239,11 +244,16 @@ private fun PhoneHeader(status: Status, battery: PhoneBattery?) {
             ) { Icon(painterResource(R.drawable.ic_flash), null, Modifier.size(16.dp), tint = color) }
         }
         if (battery == null) {
-            Text(status.text, style = MaterialTheme.typography.title2, modifier = Modifier.padding(top = 6.dp))
+            Text(
+                status.text, style = MaterialTheme.typography.title2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp)
+            )
             if (status.detail != null) Detail(status.detail)
         } else {
             Text("${battery.level}%", style = NumberStyle, modifier = Modifier.padding(top = 5.dp))
-            Detail("${status.text} · ${battery.status ?: status.detail}")
+            // On two lines: a long name would push the status out
+            Detail(status.text)
+            Detail(battery.status ?: status.detail.orEmpty())
         }
     }
 }
