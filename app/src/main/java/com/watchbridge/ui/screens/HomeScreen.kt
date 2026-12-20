@@ -84,6 +84,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val hasHealthSensors = remember { com.watchbridge.phone.HealthSensors.isInstalled(context) }
+    val spotify = remember { context.packageManager.getLaunchIntentForPackage("com.spotify.music") }
     val phone by PhoneSwitch.current(context).collectAsState()
     val noMedia = remember { MutableStateFlow(AmsMediaManager.MediaState()) }
     val media by (WatchBridgeService.mediaManager?.state ?: noMedia).collectAsState()
@@ -214,6 +215,12 @@ fun HomeScreen(
                 media.title.ifEmpty { "Now Playing" }, R.drawable.ic_music_note, SystemColors.Pink,
                 mediaDetail(media.title, media.artist, media.playerName, media.isPlaying), onClick = onNavigateToMedia
             )
+        }
+        // Plays on the watch itself; Now Playing controls the iPhone
+        if (spotify != null) item {
+            NavigationRow("Spotify", R.drawable.ic_music_note, SystemColors.Green, "Play on this watch") {
+                context.startActivity(spotify)
+            }
         }
         item { NavigationRow("Settings", R.drawable.ic_settings, SystemColors.Gray, onClick = onNavigateToSettings) }
     }

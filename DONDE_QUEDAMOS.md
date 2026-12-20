@@ -14,7 +14,11 @@
 - Pendiente del propietario: habilitar los workflows en la pestaña Actions del fork. GitHub todavía lista cero.
 - Siguiente acción: instalar el APK en el Watch8 y probarlo con el iPhone. Después, `/code-review` y `/security-review` antes de integrar.
 
-**Spotify (propuesta, sin empezar).** Un botón para abrir la app oficial de Spotify del reloj, y Me gusta, aleatorio y repetir por AMS si Spotify los anuncia. Falta medir qué comandos anuncia con el iPhone 17. No se hará un cliente propio con la Web API.
+**Spotify.** Worktree `..\galaxios-worktrees\spotify`, rama `feat/spotify`, base `dbbbd0a` de `merge/upstream-1.6.0`. Sin integrar.
+
+- El inicio del reloj tiene una fila «Spotify» que abre la app oficial del reloj, solo si está instalada. El propietario usa Spotify de las dos formas: música en el iPhone y música en el reloj.
+- Evidencia: pruebas del reloj en verde e instalado en el Watch8 (2026-12-20). Falta ver la fila en pantalla, porque el reloj estaba bloqueado.
+- Siguiente acción: con Spotify sonando en el iPhone, leer qué comandos anuncia por AMS y, según eso, agregar Me gusta, aleatorio y repetir. No se hará un cliente propio con la Web API.
 
 ## 2026-12-18
 
