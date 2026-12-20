@@ -158,6 +158,9 @@ class MainActivity : ComponentActivity() {
                     composable("voice") {
                         com.watchbridge.ui.screens.VoiceScreen()
                     }
+                    composable("shortcuts") {
+                        com.watchbridge.ui.screens.ShortcutsScreen()
+                    }
                     composable("verse") {
                         com.watchbridge.ui.screens.VerseScreen()
                     }

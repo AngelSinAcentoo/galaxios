@@ -46,6 +46,26 @@ class AncsNotificationPipeline(
         /** Ask again if iOS hasn't answered an attribute request by then. */
         private const val ATTRIBUTE_TIMEOUT_MS = 4000L
         private const val MAX_ATTRIBUTE_RETRIES = 2
+
+        /** What came in while the watch was away is caught up, back to this far. */
+        private const val CATCH_UP_MS = 12 * 60 * 60 * 1000L
+        private const val KEY_LAST_ONLINE = "last_online"
+    }
+
+    private enum class Decision { SHOW, QUIET, CATCH_UP, DROP }
+
+    /** Notifications from before this connection: shown only if they came in while away. */
+    private val catchUp = ConcurrentHashMap.newKeySet<UInt>()
+
+    private val state = context.getSharedPreferences("notification_state", Context.MODE_PRIVATE)
+    private var lastOnlineWritten = 0L
+
+    /** The last moment the watch was surely getting the iPhone's notifications. */
+    private fun markOnline() {
+        val now = System.currentTimeMillis()
+        if (now - lastOnlineWritten < 30_000L) return
+        lastOnlineWritten = now
+        state.edit().putLong(KEY_LAST_ONLINE, now).apply()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -74,6 +94,14 @@ class AncsNotificationPipeline(
             }
         }
 
+        // While connected the watch gets everything, so nothing before now needs catching up
+        scope.launch {
+            while (true) {
+                if (connectionManager.connectionState.value == BleConnectionManager.ConnectionState.READY) markOnline()
+                delay(60_000L)
+            }
+        }
+
         NotificationActionReceiver.onAction = { uid, actionId ->
             performAction(uid, actionId)
         }
@@ -95,17 +123,23 @@ class AncsNotificationPipeline(
     private fun handleEvent(event: AncsNotificationEvent) {
         when {
             event.isAdded || event.isModified -> {
-                // Apply filters
-                if (!shouldShowNotification(event)) {
+                val decision = decide(event)
+                if (decision == Decision.DROP) {
                     Log.d(TAG, "Filtered out: uid=${event.notificationUid} cat=${event.categoryName}")
                     return
                 }
+                if (!event.isPreExisting) markOnline()
+                if (decision == Decision.CATCH_UP) catchUp += event.notificationUid
+                // Quiet ones carry the silent flag: the watch shows them without vibrating
+                val shown = if (decision == Decision.SHOW) event else event.copy(
+                    eventFlags = (event.eventFlags.toInt() or AncsConstants.EVENT_FLAG_SILENT.toInt()).toByte()
+                )
 
                 // Nothing is shown until the content arrives (usually well under a second):
                 // a "Loading..." placeholder could get stuck if the content never came.
-                pendingEvents[event.notificationUid] = event
-                awaitingAttributes[event.notificationUid] = 0
-                attributeRequestQueue.trySend(event)
+                pendingEvents[shown.notificationUid] = shown
+                awaitingAttributes[shown.notificationUid] = 0
+                attributeRequestQueue.trySend(shown)
             }
             event.isRemoved -> {
                 pendingEvents.remove(event.notificationUid)
@@ -121,36 +155,34 @@ class AncsNotificationPipeline(
     }
 
     /**
-     * Check if a notification should be shown based on current settings.
+     * Whether and how to show a notification. Nothing the iPhone alerted about is lost: during
+     * Do Not Disturb it's kept quietly, and what came in while the watch was away is caught up.
      */
-    private fun shouldShowNotification(event: AncsNotificationEvent): Boolean {
+    private fun decide(event: AncsNotificationEvent): Decision {
         // The watch is used with the Android phone: the iPhone stays connected but quiet
-        if (PhoneSwitch.isAndroid(context)) return false
+        if (PhoneSwitch.isAndroid(context)) return Decision.DROP
+        if (!settings.isCategoryEnabled(event.categoryId)) return Decision.DROP
+        // Muted on the iPhone: only if chosen, and then without vibrating
+        if (event.isSilent && !settings.showSilent.value) return Decision.DROP
 
-        // Respect DND / Theater mode
-        if (settings.respectDnd.value && isDndActive()) {
-            // Always let calls through in DND
-            if (event.categoryId != AncsConstants.CATEGORY_INCOMING_CALL) {
-                return false
-            }
+        val isCall = callHandler.isCallCategory(event.categoryId)
+        // A call ringing or going on as the watch connects is still that call
+        if (event.isPreExisting && !isCall) {
+            return if (settings.showPreExisting.value) Decision.QUIET else Decision.CATCH_UP
         }
-
-        // Filter silent notifications
-        if (event.isSilent && !settings.showSilent.value) {
-            return false
+        // Calls always come through; everything else waits quietly on the watch
+        if (settings.respectDnd.value && isDndActive() && event.categoryId != AncsConstants.CATEGORY_INCOMING_CALL) {
+            return Decision.QUIET
         }
+        return if (event.isSilent) Decision.QUIET else Decision.SHOW
+    }
 
-        // Filter pre-existing notifications
-        if (event.isPreExisting && !settings.showPreExisting.value) {
-            return false
-        }
-
-        // Check category filter
-        if (!settings.isCategoryEnabled(event.categoryId)) {
-            return false
-        }
-
-        return true
+    /** Came in while the watch was away (not long ago, and after it last heard from the iPhone). */
+    private fun cameWhileAway(attrs: AncsAttributeParser.NotificationAttributes): Boolean {
+        val time = attrs.timestampMillis ?: return false
+        val lastOnline = state.getLong(KEY_LAST_ONLINE, 0L)
+        if (lastOnline == 0L) return false
+        return time > lastOnline - 60_000L && System.currentTimeMillis() - time < CATCH_UP_MS
     }
 
     private fun isDndActive(): Boolean {
@@ -182,6 +214,8 @@ class AncsNotificationPipeline(
                 Log.e(TAG, "Giving up on attributes for uid=$uid")
                 awaitingAttributes.remove(uid)
                 if (!pendingEvents.remove(uid, event)) return@launch
+                // Without its time there's no telling whether it's new
+                if (catchUp.remove(uid)) return@launch
                 when (event.categoryId) {
                     AncsConstants.CATEGORY_INCOMING_CALL -> callHandler.showIncomingCall(event, null)
                     AncsConstants.CATEGORY_ACTIVE_CALL -> callHandler.showActiveCall(event, null)
@@ -196,6 +230,10 @@ class AncsNotificationPipeline(
         val event = pendingEvents[attrs.notificationUid]
         if (event == null) {
             Log.w(TAG, "Received attributes for unknown uid=${attrs.notificationUid}")
+            return
+        }
+        if (catchUp.remove(attrs.notificationUid) && !cameWhileAway(attrs)) {
+            pendingEvents.remove(attrs.notificationUid)
             return
         }
 
@@ -266,6 +304,10 @@ class AncsNotificationPipeline(
     fun onDisconnected() {
         pendingEvents.clear()
         awaitingAttributes.clear()
+        catchUp.clear()
+        // From here on the watch is away: what comes in now is caught up on reconnecting
+        lastOnlineWritten = 0L
+        markOnline()
         callHandler.cancelIncomingCall()
         callHandler.cancelActiveCall()
     }

@@ -12,6 +12,8 @@ final class AgendaService: ObservableObject {
     private let store = EKEventStore()
     private var changes: NSObjectProtocol?
     private static let days = 3, mostEvents = 12, mostReminders = 12
+    /** For the watch's own Calendar app. */
+    private static let weekDays = 14, mostWeekEvents = 80
 
     init() {
         changes = NotificationCenter.default.addObserver(
@@ -34,13 +36,35 @@ final class AgendaService: ObservableObject {
     }
 
     /// Tells the watch only when something is different.
-    func refresh() async {
+    func refresh(always: Bool = false) async {
         guard isOn else { return }
         let events = events(), reminders = await reminders()
-        let new = Message.agenda(events, reminders)
-        guard new != message else { return }
+        let new = Message.agenda(events, reminders, week: week())
+        guard always || new != message else { return }
         message = new
         onUpdate?(new)
+    }
+
+    /// The next two weeks, for the watch's own Calendar app: one row per occurrence.
+    private func week() -> [Message.CalendarEvent] {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return [] }
+        let end = Calendar.current.date(byAdding: .day, value: Self.weekDays, to: Calendar.current.startOfDay(for: .now))!
+        let start = Calendar.current.startOfDay(for: .now)
+        return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+            .filter { event in
+                event.status != .canceled
+                    && event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } != true
+            }
+            .sorted { $0.startDate < $1.startDate }
+            .prefix(Self.mostWeekEvents)
+            .map {
+                let start = Int($0.startDate.timeIntervalSince1970)
+                return Message.CalendarEvent(
+                    id: "\($0.calendarItemIdentifier)@\(start)", title: Self.short($0.title), place: Self.short($0.location),
+                    start: start, end: Int($0.endDate.timeIntervalSince1970), isAllDay: $0.isAllDay,
+                    color: Self.rgb($0.calendar?.cgColor)
+                )
+            }
     }
 
     func complete(_ id: String) {

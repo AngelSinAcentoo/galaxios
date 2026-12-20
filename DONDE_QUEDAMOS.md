@@ -1,5 +1,21 @@
 # Dónde quedamos
 
+## 2026-12-19
+
+**Integrado y publicado.** `integracion` avanzó a `e3d762a` (notificaciones silenciosas, nombre y foto del iPhone) y está en `origin`.
+
+**Fusión con Galaxios 1.6.0.** Worktree `..\galaxios-worktrees\fusion-1.6.0`, rama `merge/upstream-1.6.0`, base `e3d762a`, upstream `ecc3b4b`. Sin integrar en `integracion`.
+
+- Conflictos resueltos en 7 archivos. Las notificaciones silenciosas usan la versión de upstream (`setSilent(!alert)`), y No molestar conserva la confirmación del fork (`docs/CASOS.md`, §1).
+- «Shortcuts» y «Measure» usan el mismo estilo de fila que el resto del inicio del reloj.
+- Los textos de permisos de iOS en español e inglés se actualizaron: la 1.6.0 sí lee estatura, peso, sexo y edad de Salud.
+- Evidencia: 63 pruebas del reloj en verde y APK release 1.6.0 compilado en esta PC. No se instaló en el Watch8. iOS **solo escrito**, falta CI.
+- Falta traducir al español los textos nuevos de iOS (unos 70).
+- Pendiente del propietario: habilitar los workflows en la pestaña Actions del fork. GitHub todavía lista cero.
+- Siguiente acción: instalar el APK en el Watch8 y probarlo con el iPhone. Después, `/code-review` y `/security-review` antes de integrar.
+
+**Spotify (propuesta, sin empezar).** Un botón para abrir la app oficial de Spotify del reloj, y Me gusta, aleatorio y repetir por AMS si Spotify los anuncia. Falta medir qué comandos anuncia con el iPhone 17. No se hará un cliente propio con la Web API.
+
 ## 2026-12-18
 
 **Notificaciones silenciosas sin vibración.** Worktree `..\galaxios-worktrees\silenciosas`, rama `feat/silenciosas-sin-vibrar`, base `c953921` de `integracion`. Sin integrar ni publicar.

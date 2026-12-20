@@ -78,19 +78,21 @@ With a free Apple ID, Apple lets an app run for 7 days. Auto Refresh renews it w
 
 ### Update it without the PC
 
-[SideStore](https://sidestore.io) installs and renews apps on the iPhone itself. It counts as one of the 3 apps. You need the PC once, to put SideStore on the iPhone. Tried on 11 December 2026 with SideStore 0.7.0-alpha and iOS 27.2: it renewed itself and installed and renewed Galaxios, and the data stayed. It's still an alpha, so parts of this may change.
+[SideStore](https://sidestore.io) installs and renews apps on the iPhone itself. It counts as one of the 3 apps. You need the PC once, to put SideStore on the iPhone. Tried on 11 December 2026 with SideStore 0.7.0-alpha and iOS 27.2: it renewed itself and installed and renewed Galaxios, and the data stayed. Updated to Galaxios 1.6.0 with Clash Mi on 17 December. It's still an alpha, so parts of this may change.
 
-**1. Let the iPhone reach itself.** SideStore used LocalDevVPN for this, which Apple removed from the App Store in December 2026. If you had it before, you can download it again from your purchases. Otherwise the free app **Clash** does the same with a small module. You don't need a server or a profile.
+**1. Let the iPhone reach itself.** SideStore used LocalDevVPN for this, which Apple removed from the App Store in December 2026. If you had it before, you can download it again from your purchases. Otherwise the app **Clash Mi** does the same with a small profile. You don't need a server.
 
-1. Install [Clash](https://apps.apple.com/app/id6794257189) from the App Store. Open **Profile Center > Modules > Add Module > Link** and add this. It only sends the address 10.7.0.1 back to your iPhone:
+1. Install [Clash Mi](https://apps.apple.com/app/id6744321968) from the App Store. Next to **My Profiles**, tap **+ > Add Profile Link**, paste this and tap the check mark. It only sends the address 10.7.0.1 back to your iPhone; everything else goes on as before:
    ```
-   https://raw.githubusercontent.com/barismd/BariStore/97f58e12318322518e6c894f1d70522975bb38e8/docs/loopback.sgmodule
+   https://raw.githubusercontent.com/barismd/BariStore/107304df84ff4c1077a414b704ca91b1479a9bc1/docs/loopback.yaml
    ```
-2. Switch the module on, leave the mode on **Rule**, tap **START** and allow the VPN. It has to run whenever SideStore installs or renews something, and the iPhone has to be on Wi-Fi.
+2. Leave the mode on **Rule**, turn on the switch at the top and allow the VPN. It has to run whenever SideStore installs or renews something, and the iPhone has to be on Wi-Fi.
+
+Used the app **Clash** with a module before? It stopped sending 10.7.0.1 back in December 2026, so SideStore says it can't reach the device even while Clash runs. Turn it off and use Clash Mi.
 
 **2. Install SideStore.** Download its `.ipa` from [sidestore.io](https://sidestore.io) and install it with Impactor, like Galaxios above. Then, in Impactor's **Utilities**, turn on **Use Remote Pairing (17.4+)** and choose **Install Pairing** for SideStore. Allow SideStore under **VPN & Device Management** on the iPhone and open it.
 
-**3. Connect it.** In SideStore, under **Settings > Connection Config**, turn **Use Local VPN** off, enter the Device IP `10.7.0.1` and the RemotePair Port `49152`, and tap **Confirm**. Close SideStore in the app switcher and open it again. **Settings > Health Check** should now be green. If the iPhone isn't reachable, restart it and start Clash again.
+**3. Connect it.** In SideStore, under **Settings > Connection Config**, turn **Use Local VPN** off, enter the Device IP `10.7.0.1` and the RemotePair Port `49152`, and tap **Confirm**. Close SideStore in the app switcher and open it again. **Settings > Health Check** should now be green. If the iPhone isn't reachable, restart it and connect Clash Mi again.
 
 **4. Sign in** with the **same Apple ID** as in Impactor, so that it updates the Galaxios you have.
 
@@ -108,7 +110,7 @@ With a free Apple ID, Apple lets an app run for 7 days. Auto Refresh renews it w
 
 **6. Let it renew by itself.** SideStore has a **Background Refresh** switch, but we haven't seen it do anything. A daily shortcut does work. In the iPhone's **Shortcuts** app (these are the steps on iOS 27), tap **+**, then **Edit**, and add these actions in this order:
 
-1. **Start Clash**
+1. **Set VPN**, set to **Connect** and **Clash Mi**
 2. **Wait**, set to 10 seconds
 3. **Refresh All Apps**, the one from SideStore. Tap the arrow next to it and turn **Show When Run** off.
 
@@ -150,6 +152,7 @@ The Android phone connects through Galaxy Wearable as usual. The switch doesn't 
 - **Favourites tile:** long-press the watch face, add tiles, and pick **Favourites**. It shows the people you call most, once **Phone** has brought your recent calls over.
 - **Morning summary:** the first time you look at the watch after 4 AM, a card with the weather, your first event, your sleep, the iPhone's charge and, if it's on, the day's verse. Turn it off under **Settings > Alerts**.
 - **Islamic (opt-in):** in Galaxios on the iPhone, **Watch > Islamic** turns on the verse of the day and prayer times. Then long-press the Home Screen or the Lock Screen, tap **Edit > Add Widget**, find Galaxios and add **Verse of the Day** or **Prayer Times**. Long-press a verse widget and tap **Edit Widget** for its style, script and colours.
+- **Shortcuts:** in Galaxios on the iPhone, **Watch > Shortcuts on Watch**, type the names of the shortcuts you want, exactly as they are in the Shortcuts app. They show under **Shortcuts** on the watch. One runs straight away while Galaxios is open on the iPhone; otherwise the iPhone shows a notification, and tapping it runs the shortcut. That's the most iOS allows an app.
 - **Camera:** tap **PHOTO** at the top to switch to **VIDEO**. Videos are saved to Photos on the iPhone, with sound if you allow the microphone.
 
 ## Battery

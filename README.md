@@ -5,7 +5,7 @@
 
 Samsung's newer watches officially don't work with an iPhone. Galaxios is two apps that make them: one on the watch, which is enough for notifications, calls and music, and an optional one on the iPhone for everything else.
 
-> **Not an official product.** Galaxios has nothing to do with Samsung or Apple. It isn't in any store: you install both apps yourself, from a computer. It has been used on a Galaxy Watch7. Other watches with Wear OS 4 or newer should work, but nobody has told us yet.
+> **Not an official product.** Galaxios has nothing to do with Samsung or Apple. It isn't in any store: you install both apps yourself, from a computer. It has been used on a Galaxy Watch7, and a user reports a Galaxy Watch6 Classic on Wear OS 6 works too. Other watches with Wear OS 4 or newer should work; if you try one, open an issue and say how it went.
 
 ## What works
 
@@ -19,6 +19,8 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - A shutter button for the iPhone's camera, and a rest timer.
 - Choose which iPhone apps may reach your wrist.
 - It reconnects by itself, and switches between an iPhone and an Android phone with one tap.
+- No "no phone" icon on the watch face while the iPhone is connected.
+- The watch tells you when its clock or time zone doesn't match the iPhone's.
 
 **With the iPhone app too**
 
@@ -34,13 +36,22 @@ Samsung's newer watches officially don't work with an iPhone. Galaxios is two ap
 - Copy text on one and paste it on the other, and send photos and files both ways.
 - Install Wear OS apps and watch faces by sending them from the iPhone.
 - Say a reminder on the watch, with its day and time, and it lands in the iPhone's Reminders. Voice memos go to Files on the iPhone.
+- Run your iPhone shortcuts from the watch. iOS lets an app start a shortcut only while it's on screen, so with Galaxios in the background the iPhone shows a notification, and one tap runs it.
 - An opt-in Islamic section (off unless you turn it on): a verse from the Quran each day on the watch, and iPhone widgets for the verse (calligraphy, Arabic and English, or English, in four colour sets) and for prayer times, on the Home Screen and the Lock Screen. Prayer times are worked out on the iPhone with [Adhan](https://github.com/batoulapps/adhan-swift).
 - A morning card with the weather, your first event, your sleep, the iPhone's charge and, if it's on, the verse.
 - The watch's settings are kept on the iPhone, and come back after a reset.
+- Your contacts and calendar in the watch's own Contacts and Calendar apps.
+- The watch's display and sound settings, its alarms (also with Siri) and its apps (open, uninstall, see what takes space) from the iPhone.
+- Send songs from Files on the iPhone to the watch, over Wi-Fi.
+- Where you left the watch: the iPhone remembers where it last lost the watch, and warns you if you walk away without it.
+
+**With Galaxios Health too**
+
+Samsung's sensors on the watch: heart rate, blood oxygen, skin temperature, HRV and stress, body composition, ECG (a PDF on the iPhone), guided breathing (Mindful Minutes), overnight HRV and wrist temperature, and sweat loss on runs. Start a measurement on the watch or from the iPhone; readings go to Apple Health, with history, a widget and Siri. It's a separate watch app that you build yourself, because Samsung lets only its partners distribute apps that use these sensors: see [health/README.md](health/README.md).
 
 ## What doesn't
 
-- **ECG, blood pressure, blood oxygen and sleep stages.** Samsung keeps those to its own app.
+- **Blood pressure and sleep stages.** Samsung keeps those to its own app. ECG, blood oxygen and the other sensors need Galaxios Health, above.
 - **Changing the iPhone's Focus from the watch.** iOS lets no app do that.
 - **Galaxy Wearable features**, such as its watch face store. Watch faces you download as files can be sent from the iPhone.
 - **Internet through the iPhone.** Apps on the watch use its own Wi-Fi or LTE.

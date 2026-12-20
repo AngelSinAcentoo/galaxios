@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,6 +29,7 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
 import com.watchbridge.ancs.AncsConstants
+import com.watchbridge.notification.CallNotificationHandler
 import com.watchbridge.ui.components.CircleButton
 import com.watchbridge.ui.components.WatchScreen
 import com.watchbridge.ui.theme.NumberStyle
@@ -37,49 +40,51 @@ import kotlinx.coroutines.delay
 class OngoingCallActivity : ComponentActivity() {
 
     private var callUid: Int = -1
-    private var callerName: String = "Active Call"
+    private var callerName by mutableStateOf("Active Call")
+    private var startedAt by mutableLongStateOf(System.currentTimeMillis())
 
+    /** Listens for as long as the screen exists: a call can end while the watch's screen is off. */
     private val callDismissedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            finish()
+            if (intent.getStringExtra(CallNotificationHandler.EXTRA_KIND) == CallNotificationHandler.KIND_ACTIVE) finish()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readExtras(intent)
+        registerReceiver(
+            callDismissedReceiver,
+            IntentFilter(CallNotificationHandler.ACTION_CALL_DISMISSED),
+            RECEIVER_NOT_EXPORTED
+        )
         setContent {
             WatchBridgeTheme {
                 OngoingCallScreen(
                     callerName = callerName,
+                    startedAt = startedAt,
                     onHangUp = { performAction(AncsConstants.ACTION_NEGATIVE) }
                 )
             }
         }
     }
 
+    /** Another call, or the same one again: its own name and its own start. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readExtras(intent)
     }
 
-    override fun onResume() {
-        super.onResume()
-        registerReceiver(
-            callDismissedReceiver,
-            IntentFilter("com.watchbridge.CALL_DISMISSED"),
-            RECEIVER_NOT_EXPORTED
-        )
-    }
-
-    override fun onPause() {
-        super.onPause()
+    override fun onDestroy() {
         unregisterReceiver(callDismissedReceiver)
+        super.onDestroy()
     }
 
     private fun readExtras(intent: Intent) {
         callUid = intent.getIntExtra("call_uid", -1)
         callerName = intent.getStringExtra("caller_name") ?: "Active Call"
+        startedAt = intent.getLongExtra(CallNotificationHandler.EXTRA_STARTED_AT, 0L)
+            .takeIf { it > 0 } ?: System.currentTimeMillis()
     }
 
     private fun performAction(actionId: Byte) {
@@ -95,12 +100,14 @@ class OngoingCallActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OngoingCallScreen(callerName: String, onHangUp: () -> Unit) {
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+private fun OngoingCallScreen(callerName: String, startedAt: Long, onHangUp: () -> Unit) {
+    // Counted from when the call was answered, so it can't carry over from another call
+    fun elapsed() = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceAtLeast(0)
+    var elapsedSeconds by remember(startedAt) { mutableIntStateOf(elapsed()) }
+    LaunchedEffect(startedAt) {
         while (true) {
-            delay(1000)
-            elapsedSeconds++
+            elapsedSeconds = elapsed()
+            delay(1000 - (System.currentTimeMillis() - startedAt) % 1000)
         }
     }
     WatchScreen(SystemColors.Green) {

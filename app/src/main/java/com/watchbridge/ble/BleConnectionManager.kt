@@ -15,6 +15,7 @@ import android.util.Log
 import com.watchbridge.ams.AmsConstants
 import com.watchbridge.ancs.AncsConstants
 import com.watchbridge.phone.PhoneBattery
+import com.watchbridge.phone.PhoneTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,8 @@ class BleConnectionManager(
     companion object {
         private const val TAG = "BleConnectionManager"
         private const val DESIRED_MTU = 256
+        /** How often to look again while the iPhone isn't sharing notifications. */
+        private const val SHARING_CHECK_MS = 120_000L
         private const val BOND_TIMEOUT_MS = 30_000L
 
         // Standard Battery Service, which iOS offers to bonded accessories
@@ -51,6 +54,11 @@ class BleConnectionManager(
         // Standard Generic Access service: the name the phone gives itself
         private val GENERIC_ACCESS_UUID = UUID.fromString("00001800-0000-1000-8000-00805f9b34fb")
         private val DEVICE_NAME_UUID = UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb")
+
+        // Standard Current Time Service: iOS offers its clock and time zone to every accessory
+        private val CURRENT_TIME_SERVICE_UUID = UUID.fromString("00001805-0000-1000-8000-00805f9b34fb")
+        private val CURRENT_TIME_UUID = UUID.fromString("00002a2b-0000-1000-8000-00805f9b34fb")
+        private val LOCAL_TIME_INFO_UUID = UUID.fromString("00002a0f-0000-1000-8000-00805f9b34fb")
     }
 
     enum class ConnectionState {
@@ -61,6 +69,8 @@ class BleConnectionManager(
         BONDING,
         SUBSCRIBING,
         READY,
+        /** Connected, but the iPhone offers no notifications (Share System Notifications is off). */
+        NOT_SHARING,
         DISCONNECTING
     }
 
@@ -87,6 +97,10 @@ class BleConnectionManager(
     val phoneBattery: StateFlow<PhoneBattery?> = _phoneBattery.asStateFlow()
 
     /** The name the phone reports for itself over GATT, or null if it didn't say. */
+    /** The iPhone's clock and time zone, so the watch can say when its own are wrong. */
+    private val _phoneTime = MutableStateFlow<PhoneTime?>(null)
+    val phoneTime: StateFlow<PhoneTime?> = _phoneTime.asStateFlow()
+
     private val _phoneDeviceName = MutableStateFlow<String?>(null)
     val phoneDeviceName: StateFlow<String?> = _phoneDeviceName.asStateFlow()
 
@@ -281,9 +295,20 @@ class BleConnectionManager(
                     val retried = gatt.discoverServices()
                     Log.i(TAG, "Retry discoverServices: $retried")
                     waitForServiceDiscoveryAndSubscribe(gatt, attempt + 1)
+                } else if (!refreshedServices) {
+                    // Android keeps a copy of a paired iPhone's services, and an old one can lack
+                    // ANCS though the iPhone offers it: look them up afresh, keeping the link
+                    Log.i(TAG, "ANCS not in the stored services: looking them up afresh")
+                    refreshedServices = true
+                    _connectionState.value = ConnectionState.DISCOVERING_SERVICES
+                    refreshDeviceCache()
+                        .fail { _, status -> Log.w(TAG, "Couldn't clear the stored services: $status") }
+                        .enqueue()
                 } else {
-                    Log.e(TAG, "ANCS not found after bonding + retries")
-                    _connectionState.value = ConnectionState.DISCONNECTED
+                    // Stay connected: iOS says when its services change, and we look again now and then
+                    Log.e(TAG, "The iPhone isn't sharing notifications with the watch")
+                    _connectionState.value = ConnectionState.NOT_SHARING
+                    checkSharingLater()
                 }
             }
             .enqueue()
@@ -369,6 +394,40 @@ class BleConnectionManager(
         setupAms()
         setupBattery()
         readDeviceName()
+        setupTime()
+    }
+
+    /** Read the iPhone's time and follow its changes (a new zone, daylight saving). Optional. */
+    private fun setupTime() {
+        val service = currentGatt?.getService(CURRENT_TIME_SERVICE_UUID)
+        val time = service?.getCharacteristic(CURRENT_TIME_UUID)
+        if (time == null) {
+            Log.i(TAG, "iPhone time not available")
+            return
+        }
+        val local = service.getCharacteristic(LOCAL_TIME_INFO_UUID)
+        var localValue: ByteArray? = null
+        val onTime = { bytes: ByteArray? ->
+            PhoneTime.parse(bytes, localValue)?.let { _phoneTime.value = it }
+            Unit
+        }
+        // The zone first, so the time that follows is read with it
+        if (local != null) {
+            readCharacteristic(local)
+                .with { _, data -> localValue = data.value }
+                .fail { _, status -> Log.w(TAG, "iPhone time zone read failed: $status") }
+                .enqueue()
+        }
+        setNotificationCallback(time).with { _, data -> onTime(data.value) }
+        readCharacteristic(time)
+            .with { _, data -> onTime(data.value) }
+            .fail { _, status -> Log.w(TAG, "iPhone time read failed: $status") }
+            .enqueue()
+        if (time.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
+            enableNotifications(time)
+                .fail { _, status -> Log.w(TAG, "iPhone time notifications failed: $status") }
+                .enqueue()
+        }
     }
 
     /**
@@ -400,6 +459,16 @@ class BleConnectionManager(
                 disconnect().enqueue()
             }
         }
+    }
+
+    /** While the iPhone isn't sharing notifications, look again every couple of minutes. */
+    private fun checkSharingLater() {
+        val generation = connectGeneration
+        mainHandler.postDelayed({
+            if (generation != connectGeneration || _connectionState.value != ConnectionState.NOT_SHARING) return@postDelayed
+            Log.i(TAG, "Looking for ANCS again")
+            refreshDeviceCache().enqueue()
+        }, SHARING_CHECK_MS)
     }
 
     /** The phone's own name, a fallback for when the watch's Bluetooth has no name for it. */
@@ -549,6 +618,7 @@ class BleConnectionManager(
         amsEntityAttributeChar = null
         _phoneBattery.value = null
         _phoneDeviceName.value = null
+        _phoneTime.value = null
         currentGatt = null
         cancelBondTimeout()
         unregisterBondReceiver()

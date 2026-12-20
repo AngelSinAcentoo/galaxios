@@ -40,10 +40,15 @@ enum Message {
         var id: String, title: String, due: Int?, color: Int
     }
 
-    static func agenda(_ events: [Event], _ reminders: [Reminder]) -> Data {
+    struct CalendarEvent {
+        var id: String, title: String, place: String, start: Int, end: Int, isAllDay: Bool, color: Int
+    }
+
+    static func agenda(_ events: [Event], _ reminders: [Reminder], week: [CalendarEvent] = []) -> Data {
         json("agenda", [
             "events": events.map { [$0.title, $0.place, $0.start, $0.end, $0.isAllDay ? 1 : 0, $0.color] as [Any] },
-            "todos": reminders.map { [$0.id, $0.title, $0.due ?? 0, $0.color] as [Any] }
+            "todos": reminders.map { [$0.id, $0.title, $0.due ?? 0, $0.color] as [Any] },
+            "week": week.map { [$0.id, $0.title, $0.place, $0.start, $0.end, $0.isAllDay ? 1 : 0, $0.color] as [Any] }
         ])
     }
 }

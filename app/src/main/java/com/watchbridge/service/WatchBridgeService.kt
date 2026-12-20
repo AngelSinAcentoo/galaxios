@@ -170,6 +170,11 @@ class WatchBridgeService : Service() {
         Log.i(TAG, "Service created")
         // So the iPhone offers to share contacts and messages with the watch
         com.watchbridge.classic.ClassicLink.publishRecords(this)
+        // The iPhone's contacts in the watch's own apps, also those synced before this was on
+        kotlin.concurrent.thread(name = "WatchContacts") {
+            val book = com.watchbridge.classic.Phonebook.get(this)
+            com.watchbridge.phone.WatchContacts.mirror(this, book.contacts.value, book::photoFile)
+        }
 
         val settings = SettingsManager(this)
         val connMgr = BleConnectionManager(this)
@@ -257,6 +262,7 @@ class WatchBridgeService : Service() {
                     ConnectionStateMachine.State.CONNECTING -> "Connecting..."
                     ConnectionStateMachine.State.CONNECTED -> "Bonding & discovering..."
                     ConnectionStateMachine.State.READY -> "Connected to phone"
+                    ConnectionStateMachine.State.NOT_SHARING -> "Connected, but the iPhone isn't sharing notifications"
                     ConnectionStateMachine.State.DISCONNECTED -> "Disconnected"
                     ConnectionStateMachine.State.WAITING_TO_RECONNECT -> "Waiting to reconnect..."
                     ConnectionStateMachine.State.RECONNECTING -> "Reconnecting..."
@@ -407,6 +413,10 @@ class WatchBridgeService : Service() {
         }
         serviceScope.launch {
             connMgr.phoneDeviceName.collect { ConnectionTileService.requestUpdate(this@WatchBridgeService) }
+        }
+        // Say when the watch's clock or time zone doesn't match the iPhone's
+        serviceScope.launch {
+            connMgr.phoneTime.collect { com.watchbridge.phone.WatchClock.update(this@WatchBridgeService, it) }
         }
 
         // Refresh the media tile when what it shows changes (not on every position tick)

@@ -321,3 +321,13 @@ final class PrayerTimesTests: XCTestCase {
         XCTAssertFalse(settings.prayersOn)
     }
 }
+
+final class ShortcutRunnerTests: XCTestCase {
+    func testLinkKeepsTheNameWhole() throws {
+        let url = try XCTUnwrap(ShortcutRunner.url(for: "Lights & Fan 50%"))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(url.scheme, "shortcuts")
+        XCTAssertEqual(url.host, "run-shortcut")
+        XCTAssertEqual(items?.first { $0.name == "name" }?.value, "Lights & Fan 50%")
+    }
+}

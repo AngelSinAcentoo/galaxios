@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Galaxios only saves data; it doesn't read your Health data."
+            "value": "Galaxios reads only your height, weight, sex and age, which the watch needs to measure body composition."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Galaxios solo guarda datos. No lee tus datos de Salud."
+            "value": "Galaxios solo lee tu estatura, peso, sexo y edad, que el reloj necesita para medir la composición corporal."
           }
         }
       }
@@ -86,13 +86,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saves the steps, distance, floors, heart rate, sleep and workouts from your watch."
+            "value": "Saves the steps, distance, floors, heart rate, sleep, workouts, blood oxygen, heart rate variability, body composition and breathing sessions from your watch."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda los pasos, la distancia, los pisos subidos, la frecuencia cardiaca, el sueño y los entrenamientos de tu reloj."
+            "value": "Guarda los pasos, la distancia, los pisos subidos, la frecuencia cardiaca, el sueño, los entrenamientos, el oxígeno en sangre, la variabilidad de la frecuencia cardiaca, la composición corporal y las sesiones de respiración de tu reloj."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends songs you choose to your watch over the Wi-Fi."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía a tu reloj por Wi-Fi las canciones que elijas."
           }
         }
       }

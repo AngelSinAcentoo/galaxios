@@ -93,6 +93,7 @@ class GalleryActivity : ComponentActivity() {
             "share" -> com.watchbridge.ui.screens.ShareScreen()
             "phone" -> com.watchbridge.ui.screens.PhoneScreen()
             "voice" -> com.watchbridge.ui.screens.VoiceScreen()
+            "shortcuts" -> com.watchbridge.ui.screens.ShortcutsScreen()
             "verse" -> com.watchbridge.ui.screens.VerseScreen()
             "welcome" -> OnboardingScreen { }
             "weather" -> WeatherScreen()

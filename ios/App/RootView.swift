@@ -64,8 +64,36 @@ struct ControlsView: View {
                     Button { companion.showsCamera = true } label: {
                         IconLabel("Camera for Watch", symbol: "camera.fill", color: .gray)
                     }
+                    // Only with Galaxios Health on the watch, which isn't in the public release
+                    if companion.hasHealthApp || !companion.readings.history.isEmpty {
+                        NavigationLink { MeasureView(readings: companion.readings) } label: {
+                            IconLabel("Measure on Watch", symbol: "heart.text.square.fill", color: .pink)
+                        }
+                    }
+                    NavigationLink { WatchDisplayView() } label: {
+                        IconLabel("Display & Sound", symbol: "sun.max.fill", color: .blue)
+                    }
+                    NavigationLink { WatchAlarmsView() } label: {
+                        IconLabel("Alarms on Watch", symbol: "alarm.fill", color: .orange)
+                    }
+                    NavigationLink { WatchAppsView(apps: companion.watchApps) } label: {
+                        IconLabel("Apps on Watch", symbol: "square.grid.2x2.fill", color: .gray)
+                    }
+                    NavigationLink { MusicToWatchView(music: companion.music) } label: {
+                        IconLabel("Music to Watch", symbol: "music.note", color: .red)
+                    }
                 } footer: { Text(controlsNote) }
                 .disabled(!link.canTalk)
+
+                Section {
+                    NavigationLink { WatchPlaceView(place: link.place) } label: {
+                        LabeledContent {
+                            if link.place.isLeftBehind { Text("Left Behind").foregroundStyle(.orange) }
+                        } label: {
+                            IconLabel("Where You Left It", symbol: "mappin.and.ellipse", color: .orange)
+                        }
+                    }
+                }
 
                 Section {
                     WeatherRow(weather: companion.weather)
@@ -74,6 +102,14 @@ struct ControlsView: View {
                     Text("Show on Watch")
                 } footer: {
                     Text("Weather sends your approximate location to Open-Meteo.com. Calendar and Reminders only go to your watch.")
+                }
+
+                Section {
+                    NavigationLink { ShortcutsEditor(shortcuts: companion.shortcuts) } label: {
+                        IconLabel("Shortcuts on Watch", symbol: "bolt.fill", color: .purple)
+                    }
+                } footer: {
+                    Text("Run your shortcuts from the watch.")
                 }
 
                 FaithSection(faith: companion.faith)
@@ -246,5 +282,38 @@ private struct FaithSection: View {
             ? String(localized: "Prayer times are worked out on this iPhone, for the Prayer Times widget.")
             : String(localized: "Prayer times are worked out on this iPhone, for the Prayer Times widget, in \(faith.settings.place).")
         return "\(verse) \(prayers)"
+    }
+}
+
+/// Which shortcuts the watch shows. iOS has no list of them for apps, so they're typed by name.
+private struct ShortcutsEditor: View {
+    @ObservedObject var shortcuts: ShortcutRunner
+    @State private var name = ""
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(shortcuts.names, id: \.self) { name in
+                    Label(name, systemImage: "bolt.fill")
+                }
+                .onDelete { shortcuts.names.remove(atOffsets: $0) }
+                .onMove { shortcuts.names.move(fromOffsets: $0, toOffset: $1) }
+                HStack {
+                    TextField("Shortcut Name", text: $name)
+                        .submitLabel(.done)
+                        .onSubmit(add)
+                    Button("Add", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                Text("Type each name exactly as it is in the Shortcuts app. A shortcut runs straight away while Galaxios is open; otherwise the iPhone shows a notification, and tapping it runs the shortcut.")
+            }
+        }
+        .navigationTitle("Shortcuts on Watch")
+        .toolbar { EditButton() }
+    }
+
+    private func add() {
+        shortcuts.add(name)
+        name = ""
     }
 }

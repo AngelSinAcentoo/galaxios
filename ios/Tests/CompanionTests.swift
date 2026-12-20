@@ -186,7 +186,7 @@ final class MessageTests: XCTestCase {
             [.init(id: "a", title: "Milk", due: nil, color: 255)]
         )
         XCTAssertEqual(try json(message), [
-            "t": "agenda", "events": [["Lunch", "Soho", 100, 200, 0, 0xFF0000] as [Any]], "todos": [["a", "Milk", 0, 255] as [Any]]
+            "t": "agenda", "events": [["Lunch", "Soho", 100, 200, 0, 0xFF0000] as [Any]], "todos": [["a", "Milk", 0, 255] as [Any]], "week": [] as [Any]
         ])
     }
 

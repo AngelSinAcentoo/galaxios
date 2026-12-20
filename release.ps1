@@ -39,10 +39,14 @@ $source.apps[0].versions = @([pscustomobject]$entry) + @($source.apps[0].version
 [IO.File]::WriteAllText("$PSScriptRoot\apps.json", ($source | ConvertTo-Json -Depth 12) + "`n")
 
 # The files first, so nobody is offered an update that isn't there yet
-gh release create "v$version" Galaxios.apk Galaxios.ipa --repo $Repo --title "Galaxios $version" --notes $Notes
+# From a file: Windows PowerShell passes quotes inside an argument to gh wrongly
+$notesFile = Join-Path $env:TEMP "galaxios-$version-notes.md"
+[IO.File]::WriteAllText($notesFile, $Notes)
+gh release create "v$version" Galaxios.apk Galaxios.ipa --repo $Repo --title "Galaxios $version" --notes-file $notesFile
 Stop-IfFailed 'The release could not be made.'
 git add apps.json
 git commit -m "Offer Galaxios $version"
-git push
+# Quietly: Windows PowerShell takes git's progress messages for errors
+git push --quiet
 Stop-IfFailed 'The release is there, but apps.json was not pushed.'
 Write-Host "`nGalaxios $version is out." -ForegroundColor Green

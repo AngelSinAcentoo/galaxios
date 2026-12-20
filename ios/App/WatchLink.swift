@@ -20,6 +20,7 @@ final class WatchLink: NSObject, ObservableObject {
     /// The watch app takes messages: false with an older one.
     @Published private(set) var canTalk = false
     let health = HealthExporter()
+    let place = WatchPlace()
 
     var onReady: (() -> Void)?
     var onMessage: ((Data) -> Void)?
@@ -318,6 +319,7 @@ extension WatchLink: @preconcurrency CBCentralManagerDelegate {
     ) {
         forgetLink()
         markDisconnected()
+        place.disconnected()
         link = .connecting
         central.connect(peripheral)
     }
@@ -352,6 +354,7 @@ extension WatchLink: @preconcurrency CBPeripheralDelegate {
         guard let status = characteristics[SyncProtocol.status],
               let data = characteristics[SyncProtocol.data] else { return }
         link = .connected
+        place.connected()
         peripheral.setNotifyValue(true, for: data)
         peripheral.setNotifyValue(true, for: status)
         if let messages = characteristics[SyncProtocol.fromWatch] { peripheral.setNotifyValue(true, for: messages) }

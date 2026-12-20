@@ -10,7 +10,8 @@ Cada regla nueva lleva fecha. Si un arreglo nace de una corrección del propieta
 
 - **2026-12-14 · Dispositivos objetivo.** Galaxy Watch8 (Wear OS 6, One UI Watch 8) y iPhone 17 (iOS 26). El proyecto original solo se probó en un Watch7.
 - **2026-12-14 · No hay Mac.** La app de iPhone se compila y se prueba solo en GitHub Actions (`.github/workflows/ios.yml`), que deja `Galaxios.ipa` como artifact. Se instala con Impactor y se renueva con SideStore, como explica `SETUP.md`. Ningún cambio en `ios/` se da por verificado sin una corrida verde de CI.
-- **2026-12-14 · Publicar requiere autorización.** Hacer push, abrir un PR (también hacia upstream), crear un tag o release o cambiar la visibilidad del repo requiere permiso explícito del propietario en la conversación en curso. Una instrucción de «sigue trabajando» no autoriza publicar.
+- **2026-12-19 · Ramas en el fork.** Las ramas de trabajo se pueden subir a `origin` sin pedir permiso cada vez, después de revisar que no lleven datos personales. No incluye `main`, forzar un push, PR, tags ni releases.
+- **2026-12-14 · Publicar requiere autorización.** Salvo lo anterior, hacer push, abrir un PR (también hacia upstream), crear un tag o release o cambiar la visibilidad del repo requiere permiso explícito del propietario en la conversación en curso. Una instrucción de «sigue trabajando» no autoriza publicar.
 - **2026-12-14 · Idioma.** Los commits, este archivo y los documentos del fork van en español. Los PR hacia upstream van en inglés y solo llevan cambios generales (compatibilidad, reconexión, traducciones). Los cambios personales de interfaz se quedan en el fork.
 - **2026-12-15 · Estilo del reloj.** La app del reloj conserva el estilo Apple Watch (Inter, colores de iOS, tarjetas e interruptores de watchOS) para combinar con el iPhone. No se migra a Wear Compose Material 3. Las mejoras visuales se hacen dentro de ese estilo.
 - **2026-12-14 · Privacidad.** Contactos, notificaciones, mensajes, datos de salud, ubicación y números de teléfono nunca van a logs versionados, issues, PR, memoria de agentes ni capturas publicadas. Las pruebas usan datos inventados.
@@ -92,7 +93,7 @@ Después lee `DONDE_QUEDAMOS.md` y `docs/CASOS.md`.
 
 - iOS suspende la app. Con `bluetooth-central` la despierta un evento BLE, pero si el usuario cierra la app a mano deja de recibir datos. Así, los widgets pueden mostrar datos viejos indefinidamente: muestra siempre su antigüedad.
 - WidgetKit da un presupuesto de entre 40 y 70 recargas al día, sin garantía.
-- No se pueden responder grupos ni apps distintas de Mensajes, ni cambiar el Focus del iPhone. Tampoco hay ECG, presión, SpO2 ni fases de sueño, porque Samsung los reserva para su app.
+- No se pueden responder grupos ni apps distintas de Mensajes, ni cambiar el Focus del iPhone. Tampoco hay presión ni fases de sueño, porque Samsung los reserva para su app. ECG, SpO2 y los demás sensores requieren Galaxios Health, que se compila aparte con el SDK de Samsung (`health/README.md`).
 - Con un Apple ID gratis hay 3 apps y 10 App IDs, y cada firma dura 7 días. SideStore ocupa una plaza, y Galaxios con su widget usa dos IDs.
 - Las llamadas del reloj a veces requieren tocar el reloj en Ajustes > Bluetooth del iPhone para reconectar.
 

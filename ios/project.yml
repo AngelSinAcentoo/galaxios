@@ -7,7 +7,7 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.5.0"
+    MARKETING_VERSION: "1.6.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
@@ -33,11 +33,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         NSBluetoothAlwaysUsageDescription: Connects to your Galaxy Watch to read its battery and health data.
-        NSHealthUpdateUsageDescription: Saves the steps, distance, floors, heart rate, sleep and workouts from your watch.
-        NSHealthShareUsageDescription: Galaxios only saves data; it doesn't read your Health data.
+        NSHealthUpdateUsageDescription: Saves the steps, distance, floors, heart rate, sleep, workouts, blood oxygen, heart rate variability, body composition and breathing sessions from your watch.
+        NSHealthShareUsageDescription: Galaxios reads only your height, weight, sex and age, which the watch needs to measure body composition.
         NSLocationWhenInUseUsageDescription: Gets the weather where you are for your watch, and prayer times if you turn them on. Only an approximate location is used.
         NSCalendarsFullAccessUsageDescription: Shows your next events on your watch.
         NSRemindersFullAccessUsageDescription: Shows your reminders on your watch, where you can complete them.
+        NSLocalNetworkUsageDescription: Sends songs you choose to your watch over the Wi-Fi.
         NSCameraUsageDescription: Lets you see the camera on your watch and take photos and videos from there.
         NSMicrophoneUsageDescription: Records the sound of videos you take from your watch.
         NSPhotoLibraryAddUsageDescription: Saves the photos you take with your watch, and the ones it sends you.

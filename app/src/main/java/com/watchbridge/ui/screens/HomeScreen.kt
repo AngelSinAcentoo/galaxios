@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Icon
+import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.watchbridge.R
@@ -82,6 +83,7 @@ fun HomeScreen(
     onNavigateTo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val hasHealthSensors = remember { com.watchbridge.phone.HealthSensors.isInstalled(context) }
     val phone by PhoneSwitch.current(context).collectAsState()
     val noMedia = remember { MutableStateFlow(AmsMediaManager.MediaState()) }
     val media by (WatchBridgeService.mediaManager?.state ?: noMedia).collectAsState()
@@ -125,6 +127,16 @@ fun HomeScreen(
             }
             State.DISCONNECTED, State.WAITING_TO_RECONNECT, State.WAITING_FOR_PHONE -> item {
                 CapsuleButton("Reconnect", icon = R.drawable.ic_bluetooth, onClick = onReconnect)
+            }
+            State.NOT_SHARING -> item {
+                Text(
+                    "On the iPhone, open Settings > Bluetooth, tap ⓘ next to this watch and turn on " +
+                        "Share System Notifications.",
+                    style = MaterialTheme.typography.caption2,
+                    color = SystemColors.SecondaryLabel,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                )
             }
             else -> Unit
         }
@@ -174,6 +186,15 @@ fun HomeScreen(
             item {
                 NavigationRow("Voice", R.drawable.ic_mic, SystemColors.Orange, "Reminders and memos") { onNavigateTo("voice") }
             }
+            item {
+                NavigationRow("Shortcuts", R.drawable.ic_shortcuts, SystemColors.Indigo, "Run them on the iPhone") { onNavigateTo("shortcuts") }
+            }
+            // Samsung's health sensors, where Galaxios Health is installed (health/README.md)
+            if (hasHealthSensors) item {
+                NavigationRow("Measure", R.drawable.ic_health, SystemColors.Pink, "Heart, blood oxygen, stress, body") {
+                    com.watchbridge.phone.HealthSensors.open(context)
+                }
+            }
             // Without the iPhone app these are empty: one row says what it adds instead of two dead ones
             val hasWeather = weather?.now(now) != null
             if (hasWeather) item {
@@ -210,6 +231,7 @@ private fun statusOf(state: State, usingAndroid: Boolean, phoneName: String): St
         State.CONNECTING, State.CONNECTED, State.RECONNECTING ->
             Status("Connecting…", null, SystemColors.Blue, busy = true)
         State.READY -> Status(phoneName, "Connected", SystemColors.Green)
+        State.NOT_SHARING -> Status("No Notifications", "The iPhone isn't sharing them", SystemColors.Orange)
         State.DISCONNECTED -> Status("Disconnected", null, SystemColors.Red)
         State.WAITING_TO_RECONNECT -> Status("Disconnected", "Trying again soon", SystemColors.Orange)
         State.WAITING_FOR_PHONE -> Status("Out of Reach", "Connects when it's near", SystemColors.Orange)

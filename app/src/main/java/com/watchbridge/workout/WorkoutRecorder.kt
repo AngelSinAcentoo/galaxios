@@ -24,6 +24,7 @@ import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.LocationAvailability
 import androidx.health.services.client.data.WarmUpConfig
 import com.watchbridge.health.HealthRecorder
+import com.watchbridge.phone.HealthSensors
 import com.watchbridge.phone.PhoneLink
 import com.watchbridge.workout.Track.Reading
 import kotlinx.coroutines.CoroutineScope
@@ -192,6 +193,9 @@ object WorkoutRecorder {
                 }
             )
             Log.i(TAG, "Started $sport with $wanted")
+            if (sport == Sport.RUN || sport == Sport.TREADMILL) {
+                HealthSensors.startRun(app, _live.value.startedAt)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Couldn't start", e)
@@ -244,6 +248,7 @@ object WorkoutRecorder {
         runCatching { withTimeoutOrNull(FLUSH_MS) { client(app).flushAsync().await() } }
         val running = _live.value
         if (!running.isRunning) return@withLock
+        HealthSensors.stopRun(app)
         _live.value = running.copy(phase = Phase.ENDING, activeMs = running.activeSeconds() * 1000L)
         runCatching { client(app).endExerciseAsync().await() }.onFailure { Log.w(TAG, "End failed", it) }
         release()
